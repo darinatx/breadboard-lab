@@ -1,0 +1,4 @@
+it('REQ-ZZ-001: strips connect', () => {});
+test(`plain title`, () => {});
+it.each([[1, (2)], [3]])('REQ-ZZ-003: case %s', () => {});
+describe('not a test', () => {});

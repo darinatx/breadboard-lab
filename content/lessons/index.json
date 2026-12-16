@@ -1,0 +1,43 @@
+{
+  "chapters": [
+    {
+      "chapter": 1,
+      "title": "Getting started",
+      "lessons": [
+        "ch1-meet-the-breadboard",
+        "ch1-close-the-loop",
+        "ch1-which-way-round",
+        "ch1-01-first-light",
+        "ch1-why-the-resistor",
+        "ch1-03-power-rails",
+        "ch1-02-jumper-wires",
+        "ch1-04-from-scratch"
+      ]
+    },
+    {
+      "chapter": 2,
+      "title": "Measuring",
+      "lessons": [
+        "ch2-01-measuring-volts",
+        "ch2-02-measuring-amps",
+        "ch2-03-choosing-a-resistor",
+        "ch2-04-bright-but-safe"
+      ]
+    },
+    {
+      "chapter": 3,
+      "title": "Series and parallel",
+      "lessons": ["ch3-01-resistors-in-series", "ch3-02-leds-in-series", "ch3-03-leds-in-parallel"]
+    },
+    {
+      "chapter": 4,
+      "title": "Switches and logic",
+      "lessons": [
+        "ch4-01-push-to-light",
+        "ch4-02-on-and-off",
+        "ch4-03-either-button",
+        "ch4-04-both-buttons"
+      ]
+    }
+  ]
+}

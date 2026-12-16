@@ -1,0 +1,136 @@
+{
+  "id": "ch1-04-from-scratch",
+  "chapter": 1,
+  "order": 8,
+  "title": "From scratch",
+  "intro": "An empty board, and everything you need in the parts bin: a battery, LEDs, resistors and wires. Build a working light on your own, and keep every part alive.\n\nCareful: on a 9 V battery, some of these resistors are too small for an LED.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {},
+      "wires": {}
+    },
+    "locked": []
+  },
+  "roles": {
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "battery-9v",
+      "max": 1
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    },
+    {
+      "defId": "led-green",
+      "max": 1
+    },
+    {
+      "defId": "led-yellow",
+      "max": 1
+    },
+    {
+      "defId": "resistor-220",
+      "max": 1
+    },
+    {
+      "defId": "resistor-470",
+      "max": 1
+    },
+    {
+      "defId": "resistor-680",
+      "max": 1
+    },
+    {
+      "defId": "resistor-1000",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "lit",
+      "text": "Make [LED1] light up",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      }
+    },
+    {
+      "id": "safe",
+      "text": "Nothing burns out",
+      "check": {
+        "kind": "no-damage"
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Battery on the rails first. Then the same loop as before: + rail, resistor, LED, wire, − rail."
+    },
+    {
+      "text": "An LED takes at most 20 mA. On 9 V, the 220 Ω resistor lets about 30 mA through. Pick 470 Ω or more."
+    },
+    {
+      "text": "Battery on the rails near row 1, 470 Ω from the + rail to row 10, LED from row 10 to row 12, wire from row 12 to the − rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "battery-9v",
+            "label": "B1",
+            "rotation": 0,
+            "pinHoles": {
+              "+": "bottom+:1",
+              "-": "bottom-:1"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "resistor-470",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b10",
+              "cathode": "b12"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "a12",
+            "to": "bottom-:9",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["led-backwards", "one-strip", "wrong-rail"],
+  "recap": "You built the whole loop yourself: battery, resistor, LED and back. The resistor sets the current, **{{LED1.current}}** here.\n\nA bigger resistor means less current and a dimmer light; a smaller one means more current, until the LED burns out."
+}

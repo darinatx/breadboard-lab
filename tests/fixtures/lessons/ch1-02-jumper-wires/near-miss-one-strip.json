@@ -1,0 +1,70 @@
+{
+  "kind": "near-miss",
+  "description": "Resistor with both legs in row 20",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "LED1": {
+        "id": "LED1",
+        "defId": "led-red",
+        "label": "LED1",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "c20",
+          "cathode": "c22"
+        }
+      }
+    },
+    "wires": {}
+  },
+  "events": [
+    {
+      "add": {
+        "parts": [
+          {
+            "id": "p1",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "a20",
+              "2": "d20"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": "bottom+:13",
+            "to": "a17",
+            "color": "black",
+            "bendPoints": []
+          },
+          {
+            "id": "w2",
+            "from": "a22",
+            "to": "bottom-:17",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    },
+    {
+      "run": 1
+    }
+  ]
+}

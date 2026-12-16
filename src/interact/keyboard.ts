@@ -1,0 +1,122 @@
+/** Editing shortcuts (REQ-INT-017; Phase 3 design §9.3). Zoom and pan keys stay on the board. */
+import type { AppStore } from '../store/appStore.ts';
+import { actuate, hasInputs, isLatched, latch } from './actuate.ts';
+import { DOUBLE_TAP_MS } from './gestures.ts';
+
+export interface KeyLike {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  /** A held key's auto-repeat. */
+  repeat?: boolean;
+  /** Tag name of the focused element, upper case. */
+  targetTag: string;
+  targetEditable: boolean;
+  /** Whether the board SVG has focus (Space is only handled there). */
+  boardFocused: boolean;
+  /** Event time in ms, for P twice quickly (defaults to now). */
+  t?: number;
+}
+
+const typing = (k: KeyLike) =>
+  k.targetEditable ||
+  k.targetTag === 'INPUT' ||
+  k.targetTag === 'TEXTAREA' ||
+  k.targetTag === 'SELECT';
+
+type Then = 'release' | 'latch' | 'unlatch';
+/** The part P is holding down, and what its release does, per store (REQ-INS-004). */
+const held = new WeakMap<AppStore, { id: string; then: Then }>();
+/** Last P release, so P twice quickly latches a pushbutton. */
+const lastRelease = new WeakMap<AppStore, { id: string; t: number }>();
+const now = (k?: KeyLike) => k?.t ?? Date.now();
+
+/** Lets go of a part held with P, e.g. when the window loses focus; a latched button stays down. */
+export function releaseHeld(store: AppStore): void {
+  const h = held.get(store);
+  if (h === undefined) return;
+  held.delete(store);
+  lastRelease.delete(store);
+  if (h.then !== 'unlatch') actuate(store, h.id, false);
+}
+
+/** P presses the selected part (REQ-INS-004, REQ-INT-017). */
+function pressSelected(k: KeyLike, store: AppStore): boolean {
+  const sel = store.editor.selection.value;
+  if (sel?.kind !== 'part' || !hasInputs(store, sel.id)) return false;
+  if (k.repeat || held.get(store)?.id === sel.id) return true;
+  const last = lastRelease.get(store);
+  releaseHeld(store);
+  if (isLatched(store, sel.id)) {
+    held.set(store, { id: sel.id, then: 'unlatch' });
+    return true;
+  }
+  const double = !!last && last.id === sel.id && now(k) - last.t <= DOUBLE_TAP_MS;
+  held.set(store, { id: sel.id, then: double ? 'latch' : 'release' });
+  actuate(store, sel.id, true);
+  return true;
+}
+
+/** Handles a key release; returns true if it was used. */
+export function handleEditKeyUp(k: KeyLike, store: AppStore): boolean {
+  const h = held.get(store);
+  if (k.key.toLowerCase() !== 'p' || !h) return false;
+  held.delete(store);
+  if (h.then === 'latch') {
+    latch(store, h.id);
+    lastRelease.delete(store);
+    return true;
+  }
+  actuate(store, h.id, false);
+  if (h.then === 'release') lastRelease.set(store, { id: h.id, t: now(k) });
+  else lastRelease.delete(store);
+  return true;
+}
+
+/** Handles a key; returns true if it was used (the caller then prevents the default). */
+export function handleEditKey(k: KeyLike, store: AppStore): boolean {
+  if (typing(k)) return false;
+  const e = store.editor;
+  const mod = k.ctrlKey || k.metaKey;
+  const key = k.key.length === 1 ? k.key.toLowerCase() : k.key;
+  if (mod && !k.altKey) {
+    if (key === 'z' && !k.shiftKey) return (e.undo(), true);
+    if ((key === 'z' && k.shiftKey) || (key === 'y' && k.ctrlKey)) return (e.redo(), true);
+    return false;
+  }
+  if (k.altKey) return false;
+  switch (key) {
+    case 'r':
+      e.rotateSelected();
+      return true;
+    case 'f':
+      e.flipSelected();
+      return true;
+    case 'Delete':
+    case 'Backspace':
+      if (!e.selection.value) return false;
+      e.deleteSelected();
+      return true;
+    case 'w':
+      e.toggleWireMode();
+      return true;
+    case 'p':
+      return pressSelected(k, store);
+    case 'm':
+      e.setMeterMode(e.meter.value.mode === 'off' ? 'V' : 'off');
+      return true;
+    case 'Escape':
+      e.cancel();
+      return true;
+    case 'Enter':
+      // Placing a two-leg part: the usual layout from the first leg (REQ-INT-004).
+      return e.placeDefault();
+    case ' ':
+      if (!k.boardFocused) return false;
+      store.sim.toggleRunning();
+      return true;
+  }
+  return false;
+}

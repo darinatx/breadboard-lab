@@ -1,0 +1,155 @@
+{
+  "id": "ch4-01-push-to-light",
+  "chapter": 4,
+  "order": 1,
+  "title": "Push to light",
+  "intro": "A **pushbutton** joins two rows only while it's pressed. It sits **across the middle channel** with legs in two rows, and the two legs in the same row are always joined to each other.\n\nWire it so [LED1] lights while [S1] is pressed, and goes dark when you let go. Then press **Run** and hold [S1] down: click and hold it, or touch and hold it.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "S1": {
+      "kind": "pushbutton"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "pushbutton-tactile",
+      "max": 1
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    },
+    {
+      "defId": "resistor-470",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "switch",
+      "text": "[LED1] lights only while [S1] is pressed",
+      "check": {
+        "kind": "conditional",
+        "inputs": [
+          {
+            "role": "S1",
+            "key": "pressed"
+          }
+        ],
+        "cases": [
+          {
+            "values": [true],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": true
+            }
+          },
+          {
+            "values": [false],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "The button is a gap in the loop that closes while you press it. Put it between the resistor and the LED."
+    },
+    {
+      "text": "The button's legs land in two rows, two apart. The resistor feeds one row; the LED's long leg goes in the other."
+    },
+    {
+      "text": "470 Ω from the + rail to row 10, button across the channel in rows 10 and 12, LED from row 12 to row 14, wire from row 14 to the − rail. Run, then press and release the button.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "pushbutton-tactile",
+            "label": "p2",
+            "rotation": 0,
+            "pinHoles": {
+              "1a": "e10",
+              "1b": "f10",
+              "2a": "e12",
+              "2b": "f12"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "led-red",
+            "label": "p3",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "c12",
+              "cathode": "c14"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "a14",
+            "to": "bottom-:10",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["not-across-channel", "led-backwards"],
+  "recap": "Pressed, [S1] closes the loop and current flows through [R1] and [LED1]. Released, the loop is broken and nothing flows anywhere.\n\nA switch never makes current; it only opens or closes the path."
+}

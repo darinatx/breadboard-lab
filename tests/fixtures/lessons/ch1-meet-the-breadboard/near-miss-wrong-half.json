@@ -1,0 +1,39 @@
+{
+  "kind": "near-miss",
+  "description": "Points at f10 when asked for c10",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {},
+    "wires": {}
+  },
+  "events": [
+    {
+      "next": true
+    },
+    {
+      "point": "f10"
+    },
+    {
+      "point": "f10"
+    },
+    {
+      "point": "top+:5"
+    },
+    {
+      "add": {
+        "wires": [
+          {
+            "id": "w1",
+            "from": "c10",
+            "to": "f10",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "id": "ch3-01-resistors-in-series",
+  "chapter": 3,
+  "order": 1,
+  "title": "Resistors in series",
+  "intro": "Parts one after another, with nothing branching off between them, are in **series**: the same current flows through each.\n\nPut two 470 Ω resistors in series with [LED1], then measure the voltage across one of them.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"],
+    "meter": "off"
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "R2": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "resistor-470",
+      "max": 2
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": true
+  },
+  "objectives": [
+    {
+      "id": "series",
+      "text": "[R1] and [R2] are in series",
+      "check": {
+        "kind": "connection",
+        "relation": "series",
+        "roles": ["R1", "R2"]
+      }
+    },
+    {
+      "id": "chain",
+      "text": "[LED1] is in series with them",
+      "check": {
+        "kind": "connection",
+        "relation": "series",
+        "roles": ["R2", "LED1"]
+      }
+    },
+    {
+      "id": "lit",
+      "text": "[LED1] lights",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      }
+    },
+    {
+      "id": "volts",
+      "text": "Measure the voltage across one resistor",
+      "check": {
+        "kind": "meter-reading",
+        "mode": "V",
+        "min": 3.3,
+        "max": 3.7
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Chain them: + rail, first resistor, second resistor, LED, − rail. Each part shares a strip with the next."
+    },
+    {
+      "text": "For the measurement, set the meter to V and put the probes on both ends of one resistor: red on the end nearer the + rail."
+    },
+    {
+      "text": "470 Ω from the + rail to row 10, 470 Ω from row 10 to row 14, LED from row 14 to row 16, wire to the − rail. Meter across the second resistor.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "resistor-470",
+            "label": "R2",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "b10",
+              "2": "b14"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "c14",
+              "cathode": "c16"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "a16",
+            "to": "bottom-:12",
+            "color": "black",
+            "bendPoints": []
+          }
+        ],
+        "meter": {
+          "mode": "V",
+          "red": "d10",
+          "black": "d14"
+        }
+      }
+    }
+  ],
+  "detectors": ["one-strip"],
+  "recap": "In series the resistances add up: 470 Ω + 470 Ω = 940 Ω, so only **{{LED1.current}}** flows. The 7 V left after the LED splits between the resistors, **{{R1.voltage}}** each.\n\nEqual resistors in series share the voltage equally."
+}

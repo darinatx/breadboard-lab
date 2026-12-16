@@ -1,0 +1,62 @@
+{
+  "kind": "solution",
+  "description": "Switch at rows 30 to 32",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-470",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:25",
+          "2": "a31"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "slide-switch-spdt",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "a": "c30",
+          "common": "c31",
+          "b": "c32"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "led-red",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b30",
+          "cathode": "b27"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "a27",
+        "to": "bottom-:21",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

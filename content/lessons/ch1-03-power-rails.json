@@ -1,0 +1,121 @@
+{
+  "id": "ch1-03-power-rails",
+  "chapter": 1,
+  "order": 6,
+  "title": "Power rails",
+  "mode": "steps",
+  "intro": "Real circuits take their power from the **rails**. The battery [B1] is plugged into one pair of rails, so the whole red **+** rail is joined to its + side, and the whole blue **−** rail to its − side.\n\nNow build a complete light from the rails, using everything so far.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "resistor-470",
+      "max": 1
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "plan",
+      "text": "Plan the loop before you build: **+ rail**, then the resistor, then the LED (long leg first), then a wire, then the **− rail**. Each part shares a strip with the next.",
+      "check": {
+        "kind": "info"
+      }
+    },
+    {
+      "id": "lit",
+      "text": "Now build it, in any rows you like. Then press **Run**. If [LED1] stays dark, check each part against the plan.",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Start at the **red** rail and end at the **blue** one. In between, the resistor and the LED follow each other."
+    },
+    {
+      "text": "Plug the resistor from the + rail into a strip. Put the LED's long leg in that same strip and its short leg in the next strip but one."
+    },
+    {
+      "text": "Resistor from the + rail to **row 10**, LED from row 10 (long leg) to row 12, and a wire from row 12 to the **−** rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b10",
+              "cathode": "b12"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G3",
+            "from": "a12",
+            "to": "bottom-:9",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["wrong-rail", "led-backwards", "one-strip"],
+  "recap": "Every circuit on this board starts like this: power comes from the + rail and goes back to the − rail, so parts anywhere along the board can reach it.\n\n[LED1] carries **{{LED1.current}}** through [R1]."
+}

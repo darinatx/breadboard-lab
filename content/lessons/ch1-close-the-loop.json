@@ -1,0 +1,139 @@
+{
+  "id": "ch1-close-the-loop",
+  "chapter": 1,
+  "order": 2,
+  "title": "Close the loop",
+  "mode": "steps",
+  "intro": "Electricity only flows around a complete **loop**, called a **circuit**: out of the battery's **+** side, through the parts, and back into its **−** side. Break the loop anywhere and everything stops.\n\nHere the battery, a resistor and an LED are in place, but one wire is missing.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:3",
+            "-": "bottom-:3"
+          }
+        },
+        "R1": {
+          "id": "R1",
+          "defId": "resistor-470",
+          "label": "R1",
+          "rotation": 0,
+          "pinHoles": {
+            "1": "bottom+:7",
+            "2": "a10"
+          }
+        },
+        "LED1": {
+          "id": "LED1",
+          "defId": "led-red",
+          "label": "LED1",
+          "rotation": 0,
+          "pinHoles": {
+            "anode": "b10",
+            "cathode": "b12"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1", "R1", "LED1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor",
+      "part": "R1"
+    },
+    "LED1": {
+      "kind": "led",
+      "part": "LED1"
+    }
+  },
+  "bin": [],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "parts",
+      "text": "Meet the parts, outlined on the board. The **battery** [B1] pushes the current. The **resistor** [R1] keeps it gentle. The **LED** [LED1] lights up when current flows through it.",
+      "check": {
+        "kind": "info"
+      },
+      "marks": {
+        "roles": ["B1", "R1", "LED1"]
+      }
+    },
+    {
+      "id": "close",
+      "text": "Close the loop: add a wire from **a12** to the blue **−** rail, at the marked holes. Then press **Run** to start the simulation.",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      },
+      "tip": "Press **Wire**, then drag between the two holes.",
+      "marks": {
+        "holes": ["a12", "bottom-:9"]
+      }
+    },
+    {
+      "id": "stop",
+      "text": "[LED1] lights: current flows all the way round the loop. Press **Stop** to pause the simulation.",
+      "check": {
+        "kind": "action",
+        "action": "stop"
+      }
+    },
+    {
+      "id": "break",
+      "text": "Now break the loop. Select your wire, press **Delete** (the trash can), then press **Run** again. Watch [LED1].",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": false
+      },
+      "tip": "Tap or click the wire to select it."
+    }
+  ],
+  "hints": [
+    {
+      "text": "Current leaves the battery on the red **+** rail, goes through [R1] and [LED1], and has to get back to the blue **−** rail."
+    },
+    {
+      "text": "[LED1] ends in row **12**. Nothing joins row 12 to the − rail yet."
+    },
+    {
+      "text": "Add a wire from **a12** to the − rail, as shown, then press Run.",
+      "ghost": {
+        "parts": [],
+        "wires": [
+          {
+            "id": "G1",
+            "from": "a12",
+            "to": "bottom-:9",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["one-strip"],
+  "recap": "A circuit only works as a complete loop. Your wire closed it, so current flowed and [LED1] lit. Taking the wire out opened the loop, and the current stopped everywhere at once, not just at the gap.\n\nA **switch** works exactly like this: it opens and closes a loop."
+}

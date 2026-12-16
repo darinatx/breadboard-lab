@@ -1,0 +1,159 @@
+{
+  "id": "ch1-meet-the-breadboard",
+  "chapter": 1,
+  "order": 1,
+  "title": "Meet the breadboard",
+  "mode": "steps",
+  "intro": "Welcome! A **breadboard** lets you build real circuits without soldering. You push parts into its holes, and metal clips hidden under the holes connect them.\n\nThis lesson is a short tour. You'll point at holes to see which ones are joined, then add your first wire.",
+  "introFigure": {
+    "rows": [1, 12],
+    "labels": [
+      {
+        "target": "a3",
+        "text": "A hole: one leg or one wire end goes in each."
+      },
+      {
+        "target": "c8",
+        "text": "A strip: holes a to e in one row are joined."
+      },
+      {
+        "target": "channel",
+        "text": "The channel splits every row into two strips."
+      },
+      {
+        "target": "h5",
+        "text": "Holes f to j make a second, separate strip."
+      },
+      {
+        "target": "top+",
+        "text": "The red + rail runs along the whole board."
+      },
+      {
+        "target": "top-",
+        "text": "So does the blue − rail."
+      }
+    ]
+  },
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {},
+      "wires": {}
+    },
+    "locked": []
+  },
+  "roles": {},
+  "bin": [],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "look",
+      "text": "Look at the picture again: holes are joined in groups you can't see. Knowing those groups is the key to every circuit. Press **Next** to find them on the real board.",
+      "check": {
+        "kind": "info"
+      },
+      "figure": {
+        "rows": [1, 12],
+        "labels": [
+          {
+            "target": "a3",
+            "text": "A hole: one leg or one wire end goes in each."
+          },
+          {
+            "target": "c8",
+            "text": "A strip: holes a to e in one row are joined."
+          },
+          {
+            "target": "channel",
+            "text": "The channel splits every row into two strips."
+          },
+          {
+            "target": "h5",
+            "text": "Holes f to j make a second, separate strip."
+          },
+          {
+            "target": "top+",
+            "text": "The red + rail runs along the whole board."
+          },
+          {
+            "target": "top-",
+            "text": "So does the blue − rail."
+          }
+        ]
+      }
+    },
+    {
+      "id": "strip",
+      "text": "Point at hole **c10**, marked on the board. The holes that light up, **a10** to **e10**, are joined inside the board. Five joined holes like this are a **strip**.",
+      "check": {
+        "kind": "point",
+        "hole": "c10",
+        "excludes": ["f10"]
+      },
+      "tip": "Mouse: rest the pointer on the hole. Touch: press and hold it.",
+      "marks": {
+        "holes": ["c10"]
+      }
+    },
+    {
+      "id": "other-half",
+      "text": "Now point at **f10**, just across the middle **channel**. Only **f10** to **j10** light up: same row, different strip. The channel splits every row in two.",
+      "check": {
+        "kind": "point",
+        "hole": "f10",
+        "excludes": ["c10"]
+      },
+      "tip": "Mouse: rest the pointer on the hole. Touch: press and hold it.",
+      "marks": {
+        "holes": ["f10"]
+      }
+    },
+    {
+      "id": "rail",
+      "text": "Point at the marked hole in the red **+ rail**. A **rail** is one long strip along the board, so power can reach every row.",
+      "check": {
+        "kind": "point",
+        "hole": "top+:5",
+        "includes": ["top+:20"]
+      },
+      "tip": "Mouse: rest the pointer on the hole. Touch: press and hold it.",
+      "marks": {
+        "holes": ["top+:5"]
+      }
+    },
+    {
+      "id": "wire",
+      "text": "Now join the two strips of row 10. Press **Wire**, then drag from **c10** to **f10**. You can also tap **c10**, then **f10**.",
+      "check": {
+        "kind": "action",
+        "action": "place"
+      },
+      "tip": "Made a mistake? Press **Undo**.",
+      "marks": {
+        "holes": ["c10", "f10"]
+      }
+    },
+    {
+      "id": "joined",
+      "text": "Point at **a10**, in the first strip. This time both strips light up: the wire joins them, so all ten holes of row 10 are connected.",
+      "check": {
+        "kind": "point",
+        "hole": "a10",
+        "includes": ["j10"]
+      },
+      "tip": "Mouse: rest the pointer on the hole. Touch: press and hold it.",
+      "marks": {
+        "holes": ["a10"]
+      }
+    }
+  ],
+  "hints": [],
+  "detectors": [],
+  "recap": "A breadboard is made of **strips**: five holes joined under the surface. The **channel** splits each row into two strips, and the **rails** carry power along the edges. A **wire** joins two holes, and with them everything connected to them.\n\nEvery circuit you build uses these ideas."
+}

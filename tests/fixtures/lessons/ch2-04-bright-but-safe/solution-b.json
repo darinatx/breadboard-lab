@@ -1,0 +1,51 @@
+{
+  "kind": "solution",
+  "description": "220 Ω, top rails",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-aa4",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "top+:1",
+          "-": "top-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-220",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "top+:7",
+          "2": "j10"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "led-red",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "i10",
+          "cathode": "i12"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "j12",
+        "to": "top-:9",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

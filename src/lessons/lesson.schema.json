@@ -1,0 +1,893 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Breadboard Lab lesson",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "chapter": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "enum": ["checklist", "steps"]
+    },
+    "intro": {
+      "type": "string",
+      "minLength": 1
+    },
+    "introFigure": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 63
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 63
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "showStart": {
+          "type": "boolean"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                  },
+                  {
+                    "enum": ["channel", "top+", "top-", "bottom+", "bottom-"]
+                  }
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["target", "text"],
+            "additionalProperties": false
+          },
+          "maxItems": 6
+        }
+      },
+      "required": ["rows", "labels"],
+      "additionalProperties": false
+    },
+    "start": {
+      "type": "object",
+      "properties": {
+        "doc": {
+          "type": "object",
+          "properties": {
+            "schemaVersion": {
+              "const": 1
+            },
+            "board": {
+              "type": "object",
+              "properties": {
+                "splitRails": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["splitRails"],
+              "additionalProperties": false
+            },
+            "parts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "defId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "rotation": {
+                    "enum": [0, 90, 180, 270]
+                  },
+                  "pinHoles": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                        },
+                        {
+                          "const": null
+                        }
+                      ]
+                    }
+                  },
+                  "body": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["x", "y"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "defId", "label", "rotation", "pinHoles"],
+                "additionalProperties": false
+              }
+            },
+            "wires": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "from": {
+                    "type": "string",
+                    "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                  },
+                  "to": {
+                    "type": "string",
+                    "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                  },
+                  "color": {
+                    "enum": ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"]
+                  },
+                  "bendPoints": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["x", "y"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["id", "from", "to", "color", "bendPoints"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["schemaVersion", "board", "parts", "wires"],
+          "additionalProperties": false
+        },
+        "locked": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "meter": {
+          "enum": ["off", "V", "A", "ohm", "continuity"]
+        }
+      },
+      "required": ["doc", "locked"],
+      "additionalProperties": false
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "part": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["kind"],
+        "additionalProperties": false
+      },
+      "propertyNames": {
+        "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+      }
+    },
+    "bin": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "defId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["defId"],
+        "additionalProperties": false
+      }
+    },
+    "tools": {
+      "type": "object",
+      "properties": {
+        "wire": {
+          "type": "boolean"
+        },
+        "meter": {
+          "type": "boolean"
+        }
+      },
+      "required": ["wire", "meter"],
+      "additionalProperties": false
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Objective"
+              },
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "info"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "point"
+                      },
+                      "hole": {
+                        "type": "string",
+                        "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                      },
+                      "includes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                        }
+                      },
+                      "excludes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                        }
+                      }
+                    },
+                    "required": ["kind", "hole"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "action"
+                      },
+                      "action": {
+                        "enum": [
+                          "run",
+                          "stop",
+                          "open-bin",
+                          "place",
+                          "flip",
+                          "delete",
+                          "open-meter",
+                          "undo"
+                        ]
+                      }
+                    },
+                    "required": ["kind", "action"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "damaged"
+                      },
+                      "role": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+                      }
+                    },
+                    "required": ["kind", "role"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            ]
+          },
+          "tip": {
+            "type": "string",
+            "minLength": 1
+          },
+          "marks": {
+            "type": "object",
+            "properties": {
+              "holes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                }
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+                }
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "figure": {
+            "type": "object",
+            "properties": {
+              "rows": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 63
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 63
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "showStart": {
+                "type": "boolean"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "target": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                        },
+                        {
+                          "enum": ["channel", "top+", "top-", "bottom+", "bottom-"]
+                        }
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["target", "text"],
+                  "additionalProperties": false
+                },
+                "maxItems": 6
+              }
+            },
+            "required": ["rows", "labels"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "text", "check"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "hints": {
+      "oneOf": [
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["text"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["text"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ghost": {
+                  "type": "object",
+                  "properties": {
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "defId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "rotation": {
+                            "enum": [0, 90, 180, 270]
+                          },
+                          "pinHoles": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                                },
+                                {
+                                  "const": null
+                                }
+                              ]
+                            }
+                          },
+                          "body": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["x", "y"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["id", "defId", "label", "rotation", "pinHoles"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "wires": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                          },
+                          "color": {
+                            "enum": [
+                              "red",
+                              "black",
+                              "blue",
+                              "green",
+                              "yellow",
+                              "orange",
+                              "white",
+                              "purple"
+                            ]
+                          },
+                          "bendPoints": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": ["x", "y"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["id", "from", "to", "color", "bendPoints"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meter": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "enum": ["V", "A", "ohm", "continuity"]
+                        },
+                        "red": {
+                          "type": "string",
+                          "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                        },
+                        "black": {
+                          "type": "string",
+                          "pattern": "^([a-j]([1-9]|[1-5][0-9]|6[0-3])|(top|bottom)[+-]:([1-9]|[1-4][0-9]|50))$"
+                        }
+                      },
+                      "required": ["mode", "red", "black"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["parts", "wires"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["text", "ghost"],
+              "additionalProperties": false
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "prefixItems": [],
+          "minItems": 0,
+          "maxItems": 0
+        }
+      ]
+    },
+    "detectors": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "led-backwards",
+          "one-strip",
+          "wrong-rail",
+          "not-across-channel",
+          "ammeter-parallel"
+        ]
+      }
+    },
+    "recap": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "chapter",
+    "order",
+    "title",
+    "intro",
+    "start",
+    "roles",
+    "bin",
+    "tools",
+    "objectives",
+    "hints",
+    "detectors",
+    "recap"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Objective": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "part-state"
+            },
+            "role": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+            },
+            "state": {
+              "const": "lit"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": ["kind", "role", "state", "value"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "range"
+            },
+            "quantity": {
+              "const": "current"
+            },
+            "role": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": ["kind", "quantity", "role", "min", "max"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "range"
+            },
+            "quantity": {
+              "const": "voltage"
+            },
+            "plus": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Za-z]*[0-9]*\\.[A-Za-z0-9+-]+$"
+            },
+            "minus": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Za-z]*[0-9]*\\.[A-Za-z0-9+-]+$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": ["kind", "quantity", "plus", "minus", "min", "max"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "meter-reading"
+            },
+            "mode": {
+              "enum": ["V", "A", "ohm"]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": ["kind", "mode", "min", "max"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "connection"
+            },
+            "relation": {
+              "enum": ["series", "parallel"]
+            },
+            "roles": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["kind", "relation", "roles"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "connection"
+            },
+            "relation": {
+              "const": "same-node"
+            },
+            "pins": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Za-z]*[0-9]*\\.[A-Za-z0-9+-]+$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Za-z]*[0-9]*\\.[A-Za-z0-9+-]+$"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["kind", "relation", "pins"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "conditional"
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Za-z]*[0-9]*$"
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["role", "key"],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "cases": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "then": {
+                    "$ref": "#/$defs/Objective"
+                  }
+                },
+                "required": ["values", "then"],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            }
+          },
+          "required": ["kind", "inputs", "cases"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "no-damage"
+            }
+          },
+          "required": ["kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": ["all", "any"]
+            },
+            "of": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Objective"
+              },
+              "minItems": 1
+            }
+          },
+          "required": ["kind", "of"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

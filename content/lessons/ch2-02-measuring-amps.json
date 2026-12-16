@@ -1,0 +1,127 @@
+{
+  "id": "ch2-02-measuring-amps",
+  "chapter": 2,
+  "order": 2,
+  "title": "Measuring amps",
+  "mode": "steps",
+  "intro": "**Current** is how much electricity flows, measured in **amps** (A). To measure it, the meter has to become part of the loop, so the current flows **through** it. That's measuring **in series**.\n\nThis circuit has a gap where the wire from row 12 to the − rail should be. The meter will fill it.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        },
+        "R1": {
+          "id": "R1",
+          "defId": "resistor-470",
+          "label": "R1",
+          "rotation": 0,
+          "pinHoles": {
+            "1": "bottom+:7",
+            "2": "a10"
+          }
+        },
+        "LED1": {
+          "id": "LED1",
+          "defId": "led-red",
+          "label": "LED1",
+          "rotation": 0,
+          "pinHoles": {
+            "anode": "b10",
+            "cathode": "b12"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1", "R1", "LED1"],
+    "meter": "off"
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor",
+      "part": "R1"
+    },
+    "LED1": {
+      "kind": "led",
+      "part": "LED1"
+    }
+  },
+  "bin": [],
+  "tools": {
+    "wire": false,
+    "meter": true
+  },
+  "objectives": [
+    {
+      "id": "open",
+      "text": "Open the multimeter: press **Meter** in the toolbar.",
+      "check": {
+        "kind": "action",
+        "action": "open-meter"
+      }
+    },
+    {
+      "id": "amps",
+      "text": "Set the meter to **A**: it then acts like a wire that counts the current. Put the **red** probe in **a12** and the **black** probe in the **−** rail, at the marked holes. Then press **Run**.",
+      "check": {
+        "kind": "all",
+        "of": [
+          {
+            "kind": "meter-reading",
+            "mode": "A",
+            "min": 0.014,
+            "max": 0.016
+          },
+          {
+            "kind": "part-state",
+            "role": "LED1",
+            "state": "lit",
+            "value": true
+          }
+        ]
+      },
+      "tip": "The meter must be in **A** mode.",
+      "marks": {
+        "holes": ["a12", "bottom-:9"]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Set the meter to **A**. In A mode it acts like a wire that counts the current."
+    },
+    {
+      "text": "The current leaves [LED1] in **row 12** and needs to reach the **−** rail. The meter goes where that wire would be."
+    },
+    {
+      "text": "Red probe in row 12, black probe in the − rail, as shown.",
+      "ghost": {
+        "parts": [],
+        "wires": [],
+        "meter": {
+          "mode": "A",
+          "red": "a12",
+          "black": "bottom-:9"
+        }
+      }
+    }
+  ],
+  "detectors": ["ammeter-parallel"],
+  "recap": "The current had to pass through the meter to get home, so it counted all of it: **{{LED1.current}}**.\n\nIn A mode the meter is nearly a plain wire. Put it **across** a part instead of in the loop and it carries the current around that part, which can blow its fuse."
+}

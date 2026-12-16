@@ -1,0 +1,115 @@
+{
+  "id": "ch1-01-first-light",
+  "chapter": 1,
+  "order": 4,
+  "title": "Your first light",
+  "mode": "steps",
+  "intro": "Time to place a part yourself. A part with two legs needs each leg in a **different** strip. If both legs share a strip, the strip joins them and the current goes round the part instead of through it.\n\nThe battery, the resistor and a wire are ready. Add the LED.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:3",
+            "-": "bottom-:3"
+          }
+        },
+        "R1": {
+          "id": "R1",
+          "defId": "resistor-470",
+          "label": "R1",
+          "rotation": 0,
+          "pinHoles": {
+            "1": "bottom+:7",
+            "2": "a10"
+          }
+        }
+      },
+      "wires": {
+        "W1": {
+          "id": "W1",
+          "from": "a12",
+          "to": "bottom-:9",
+          "color": "black",
+          "bendPoints": []
+        }
+      }
+    },
+    "locked": ["B1", "R1", "W1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor",
+      "part": "R1"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "led-red",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": false,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "lit",
+      "text": "Pick the red **LED** from the parts bin. Put its **long leg** in row **10** and its **short leg** in row **12**, at the marked holes. Then press **Run**.",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      },
+      "tip": "Touch: tap the LED, then tap a hole for each leg. Mouse: drag it in.",
+      "marks": {
+        "holes": ["c10", "c12"]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Current has to go round a loop: out of the battery's + side, through [R1], through the LED, and back to the battery's − side."
+    },
+    {
+      "text": "[R1] ends in **row 10** and the black wire starts in **row 12**. The LED has to join those two rows."
+    },
+    {
+      "text": "Put the LED's **long leg** (+) in row 10 and its **short leg** (−) in row 12, as shown. Then press Run.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "c10",
+              "cathode": "c12"
+            }
+          }
+        ],
+        "wires": []
+      }
+    }
+  ],
+  "detectors": ["led-backwards", "one-strip"],
+  "recap": "The battery pushes current round the loop: through [R1], through [LED1] and back. The strips did the joining: [R1] and the LED's long leg share row 10, and the short leg and the black wire share row 12.\n\n[R1] holds the current to **{{LED1.current}}**, safely under the 20 mA a red LED can take."
+}

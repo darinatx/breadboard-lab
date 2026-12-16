@@ -1,0 +1,901 @@
+/**
+ * Editor state: the document history, tools, selection, drag previews, meter probes and
+ * panels (Phase 3 design §6). Every document change goes through `circuit/commands.ts`.
+ */
+import { batch, computed, signal } from '@preact/signals';
+import type { HoleKey } from '../board/keys.ts';
+import type { Catalog, PartDef } from '../catalog/index.ts';
+import { flippable, rotatable } from '../catalog/define.ts';
+import {
+  addBend,
+  addWire,
+  defaultWireColor,
+  deleteItem,
+  moveBend,
+  moveLeg,
+  moveBody,
+  movePart,
+  moveWireEnd,
+  flipPart,
+  placePart,
+  replacePart,
+  placePartLegs,
+  removeBend,
+  rotatePart,
+  setVariant,
+  setWireColor,
+  type EditError,
+} from '../circuit/commands.ts';
+import {
+  emptyCircuit,
+  type CircuitDocument,
+  type Point,
+  type Rotation,
+  type WireColor,
+} from '../circuit/document.ts';
+import { holePoint, nearestHole, nextRotation } from '../circuit/geometry.ts';
+import { occupancy } from '../circuit/occupancy.ts';
+import {
+  clampBody,
+  defaultBody,
+  footprintAt,
+  legMoved,
+  legsAt,
+  moved,
+  pinPoints,
+  placeAt,
+} from '../circuit/placement.ts';
+import type { Result } from '../core/result.ts';
+import type { MeterConfig, MeterMode } from '../sim/instruments/meter.ts';
+import { canRedo, canUndo, commit, createHistory, redo, undo, type History } from './history.ts';
+
+export type Tool =
+  | { kind: 'select' }
+  | {
+      kind: 'placing';
+      defId: string;
+      rotation: Rotation;
+      /** Two-leg parts: the hole of the first leg once it's placed (REQ-INT-004). */
+      first: HoleKey | null;
+    }
+  | { kind: 'wiring'; from: HoleKey | null };
+
+export type Selection = { kind: 'part' | 'wire'; id: string } | null;
+
+export type DragTarget =
+  | { kind: 'part'; partId: string }
+  | { kind: 'leg'; partId: string; pinId: string }
+  | { kind: 'wire-end'; wireId: string; end: 'from' | 'to' }
+  | { kind: 'bend'; wireId: string; index: number }
+  | { kind: 'wire-middle'; wireId: string }
+  | { kind: 'probe'; color: 'red' | 'black' }
+  | { kind: 'new-part'; defId: string }
+  | { kind: 'new-wire'; from: HoleKey };
+
+/** What the board draws instead of the item being dragged. */
+export type Ghost =
+  | {
+      kind: 'part';
+      partId: string | null;
+      defId: string;
+      rotation: Rotation;
+      points: Record<string, Point>;
+      body?: Point;
+      valid: boolean;
+    }
+  | {
+      kind: 'wire';
+      wireId: string;
+      from: Point;
+      to: Point;
+      bendPoints: Point[];
+      color: WireColor;
+      valid: boolean;
+    }
+  | { kind: 'rubber'; from: Point; to: Point; valid: boolean }
+  | { kind: 'probe'; color: 'red' | 'black'; point: Point; hole: HoleKey | null };
+
+export interface Drag {
+  target: DragTarget;
+  start: Point;
+  ghost: Ghost | null;
+  /** Hole shown in the magnifier. */
+  focus: HoleKey | null;
+  /** The edit to commit on drop, or null if the drop isn't valid. */
+  edit: (() => Result<CircuitDocument, EditError>) | null;
+  /** Probe drops set a probe instead of editing the document. */
+  probeDrop?: { color: 'red' | 'black'; hole: HoleKey | null };
+  /** After a new part is placed, select it. */
+  selectNew?: boolean;
+  /** Two-leg parts dragged from the bin: the hole the first leg drops into. */
+  firstLeg?: HoleKey | null;
+}
+
+export interface MeterState {
+  mode: MeterMode;
+  red: HoleKey | null;
+  black: HoleKey | null;
+}
+
+export type SheetName = 'bin' | 'inspector' | 'meter' | 'lesson';
+export type SheetHeight = 'peek' | 'half' | 'full';
+
+export interface MenuState {
+  target: { kind: 'part' | 'wire'; id: string };
+  x: number;
+  y: number;
+}
+
+/** What a lesson lets the player add (Phase 5 design §4; REQ-LES-010). */
+export interface Allowance {
+  parts: readonly { defId: string; max?: number }[];
+  wire: boolean;
+}
+
+/** Shown when the player tries to change a lesson's own part (REQ-LES-010). */
+export const LOCKED_NOTICE = "Part of the lesson, can't be moved";
+
+export interface EditorOptions {
+  /** Ids new parts must not take: damaged parts' ids (Phase 4 design §9). */
+  reservedIds?: () => Iterable<string>;
+  /** Part and wire ids the player can't edit (REQ-LES-010). */
+  locked?: () => ReadonlySet<string>;
+  /** null: everything may be added (free build). */
+  allowance?: () => Allowance | null;
+  /** Called after a successful edit of these kinds; steps lessons wait on them (REQ-LES-022). */
+  onAction?: (a: EditAction) => void;
+}
+
+/** Edits a steps lesson can wait for (design §10.4). */
+export type EditAction = 'place' | 'flip' | 'delete' | 'undo';
+
+export function createEditor(
+  catalog: Catalog,
+  initial: CircuitDocument = emptyCircuit(),
+  options: EditorOptions = {},
+) {
+  const reserved = () => options.reservedIds?.() ?? [];
+  const did = (a: EditAction) => options.onAction?.(a);
+  const isLocked = (id: string): boolean => options.locked?.().has(id) ?? false;
+  /** Refuses an edit of a locked id with the notice; true when locked. */
+  const refuseLocked = (id: string | undefined): boolean => {
+    if (id === undefined || !isLocked(id)) return false;
+    say(LOCKED_NOTICE);
+    return true;
+  };
+  const history = signal<History<CircuitDocument>>(createHistory(initial));
+  /** Bumped by resetDocument: a different document, not an edit (damage is cleared). */
+  const generation = signal(0);
+  const doc = computed(() => history.value.present);
+  const tool = signal<Tool>({ kind: 'select' });
+  const selection = signal<Selection>(null);
+  const drag = signal<Drag | null>(null);
+  /** Ghost while placing with a mouse (no button held). */
+  const hoverGhost = signal<Ghost | null>(null);
+  const wirePalette = signal<WireColor>('green');
+  const meter = signal<MeterState>({ mode: 'off', red: null, black: null });
+  const sheet = signal<SheetName | null>(null);
+  const sheetHeight = signal<SheetHeight>('half');
+  const menu = signal<MenuState | null>(null);
+  const notice = signal<{ text: string; id: number } | null>(null);
+  let noticeId = 0;
+
+  const meterConfig = computed<MeterConfig>(() => ({ ...meter.value }));
+  const undoable = computed(() => canUndo(history.value));
+  const redoable = computed(() => canRedo(history.value));
+
+  const defOf = (defId: string): PartDef | null => {
+    const e = catalog.variant(defId);
+    return e.ok ? e.value.def : null;
+  };
+
+  const say = (text: string) => {
+    notice.value = { text, id: ++noticeId };
+  };
+
+  /** Applies a command result: commit on success, notice on failure. */
+  const apply = (r: Result<CircuitDocument, EditError>, quiet = false): boolean => {
+    if (r.ok) {
+      history.value = commit(history.value, r.value);
+      return true;
+    }
+    if (!quiet) say(r.error.detail);
+    return false;
+  };
+
+  const pointOf = (hole: HoleKey | null): Point | null => (hole === null ? null : holePoint(hole));
+
+  /** Ghost and edit for a new part anchored at the hole nearest `at`. */
+  function newPartGhost(
+    defId: string,
+    rotation: Rotation,
+    at: Point,
+  ): Pick<Drag, 'ghost' | 'focus' | 'edit'> {
+    const def = defOf(defId);
+    if (!def) return { ghost: null, focus: null, edit: null };
+    const anchorHole = nearestHole(at);
+    const anchor = pointOf(anchorHole) ?? { x: Math.round(at.x), y: Math.round(at.y) };
+    const p = placeAt(doc.value, def, anchor, rotation);
+    const points = footprintAt(def, anchor, rotation);
+    return {
+      ghost: {
+        kind: 'part',
+        partId: null,
+        defId,
+        rotation,
+        points,
+        valid: p.valid && anchorHole !== null,
+      },
+      focus: anchorHole,
+      edit:
+        p.valid && anchorHole !== null
+          ? () => {
+              const r = placePart(doc.value, catalog, defId, anchor, rotation, reserved());
+              if (!r.ok) return r;
+              selection.value = { kind: 'part', id: r.value.partId };
+              return { ok: true, value: r.value.doc };
+            }
+          : null,
+    };
+  }
+
+  /** Two-leg parts are placed leg by leg (REQ-INT-004). */
+  const legByLeg = (defId: string): boolean => defOf(defId)?.pins.length === 2;
+
+  /** Ghost and edit for a two-leg part stretched from its first leg to the hole nearest `at`. */
+  function legsGhost(
+    defId: string,
+    first: HoleKey,
+    rotation: Rotation,
+    at: Point,
+  ): { ghost: Ghost | null; edit: (() => Result<CircuitDocument, EditError>) | null } {
+    const def = defOf(defId);
+    const from = pointOf(first);
+    if (!def || !from) return { ghost: null, edit: null };
+    const hole = nearestHole(at);
+    // Back over the first leg: show (and place) the default layout.
+    if (hole === first) {
+      const g = newPartGhost(defId, rotation, from);
+      return { ghost: g.ghost, edit: g.edit };
+    }
+    const p = legsAt(doc.value, def, from, pointOf(hole) ?? at);
+    return {
+      ghost: {
+        kind: 'part',
+        partId: null,
+        defId,
+        rotation: p.rotation,
+        points: p.points,
+        valid: p.valid,
+        ...(def.flexibleLeads ? { body: defaultBody(p.points) } : {}),
+      },
+      edit: () => {
+        const r = placePartLegs(doc.value, catalog, defId, from, pointOf(hole) ?? at, reserved());
+        if (!r.ok) return r;
+        selection.value = { kind: 'part', id: r.value.partId };
+        return { ok: true, value: r.value.doc };
+      },
+    };
+  }
+
+  function dragUpdate(d: Drag, at: Point): Drag {
+    const t = d.target;
+    const current = doc.value;
+    switch (t.kind) {
+      case 'part': {
+        const part = current.parts[t.partId];
+        const def = part ? defOf(part.defId) : null;
+        if (!part || !def) return { ...d, ghost: null, edit: null, focus: null };
+        const delta = { dx: Math.round(at.x - d.start.x), dy: Math.round(at.y - d.start.y) };
+        if (def.flexibleLeads) {
+          // A battery's body moves on its own; its leads stay in their holes (REQ-INT-007).
+          const from = part.body ?? defaultBody(pinPoints(part));
+          const body = clampBody({ x: from.x + delta.dx, y: from.y + delta.dy });
+          const changed = body.x !== from.x || body.y !== from.y;
+          return {
+            ...d,
+            ghost: {
+              kind: 'part',
+              partId: part.id,
+              defId: part.defId,
+              rotation: part.rotation,
+              points: pinPoints(part),
+              valid: true,
+              body,
+            },
+            focus: null,
+            edit: changed ? () => moveBody(current, part.id, body) : null,
+          };
+        }
+        const p = moved(current, part, delta);
+        const raw = pinPoints(part);
+        const points = Object.fromEntries(
+          Object.entries(raw).map(([k, v]) => [k, { x: v.x + delta.dx, y: v.y + delta.dy }]),
+        );
+        const body = part.body
+          ? { x: part.body.x + delta.dx, y: part.body.y + delta.dy }
+          : undefined;
+        const first = def.pins[0]?.id ?? '';
+        return {
+          ...d,
+          ghost: {
+            kind: 'part',
+            partId: part.id,
+            defId: part.defId,
+            rotation: part.rotation,
+            points,
+            valid: p.valid,
+            ...(body ? { body } : {}),
+          },
+          focus: p.pinHoles[first] ?? null,
+          edit:
+            p.valid && (delta.dx !== 0 || delta.dy !== 0)
+              ? () => movePart(current, catalog, part.id, delta)
+              : null,
+        };
+      }
+      case 'leg': {
+        const part = current.parts[t.partId];
+        const def = part ? defOf(part.defId) : null;
+        if (!part || !def) return { ...d, ghost: null, edit: null, focus: null };
+        const hole = nearestHole(at);
+        const target = pointOf(hole) ?? at;
+        const p = legMoved(current, part, def, t.pinId, target);
+        const points = { ...pinPoints(part), [t.pinId]: target };
+        return {
+          ...d,
+          ghost: {
+            kind: 'part',
+            partId: part.id,
+            defId: part.defId,
+            rotation: part.rotation,
+            points,
+            valid: p.valid,
+            ...(part.body ? { body: part.body } : {}),
+          },
+          focus: hole,
+          edit:
+            p.valid && hole !== part.pinHoles[t.pinId]
+              ? () => moveLeg(current, catalog, part.id, t.pinId, target)
+              : null,
+        };
+      }
+      case 'wire-end': {
+        const w = current.wires[t.wireId];
+        if (!w) return { ...d, ghost: null, edit: null, focus: null };
+        const hole = nearestHole(at);
+        const other = t.end === 'from' ? w.to : w.from;
+        const valid =
+          hole !== null &&
+          hole !== other &&
+          !occupancy(current, { wireId: w.id, end: t.end }).has(hole);
+        const p = pointOf(hole) ?? at;
+        const fromP = t.end === 'from' ? p : (pointOf(w.from) ?? at);
+        const toP = t.end === 'to' ? p : (pointOf(w.to) ?? at);
+        return {
+          ...d,
+          ghost: {
+            kind: 'wire',
+            wireId: w.id,
+            from: fromP,
+            to: toP,
+            bendPoints: w.bendPoints,
+            color: w.color,
+            valid,
+          },
+          focus: hole,
+          edit:
+            valid && hole !== w[t.end] && hole !== null
+              ? () => moveWireEnd(current, w.id, t.end, hole)
+              : null,
+        };
+      }
+      case 'bend':
+      case 'wire-middle': {
+        const w = current.wires[t.wireId];
+        if (!w) return { ...d, ghost: null, edit: null, focus: null };
+        const index =
+          t.kind === 'bend' ? t.index : insertionIndex(w.from, w.to, w.bendPoints, d.start);
+        const bends =
+          t.kind === 'bend'
+            ? w.bendPoints.map((b, i) => (i === index ? at : b))
+            : [...w.bendPoints.slice(0, index), at, ...w.bendPoints.slice(index)];
+        const moved2 = Math.hypot(at.x - d.start.x, at.y - d.start.y) > 0.2;
+        return {
+          ...d,
+          ghost: {
+            kind: 'wire',
+            wireId: w.id,
+            from: pointOf(w.from) ?? at,
+            to: pointOf(w.to) ?? at,
+            bendPoints: bends,
+            color: w.color,
+            valid: true,
+          },
+          focus: null,
+          edit: !moved2
+            ? null
+            : t.kind === 'bend'
+              ? () => moveBend(current, w.id, index, at)
+              : () => addBend(current, w.id, index, at),
+        };
+      }
+      case 'probe': {
+        const hole = nearestHole(at);
+        return {
+          ...d,
+          ghost: { kind: 'probe', color: t.color, point: pointOf(hole) ?? at, hole },
+          focus: hole,
+          edit: null,
+          probeDrop: { color: t.color, hole },
+        };
+      }
+      case 'new-part': {
+        const rot = tool.value.kind === 'placing' ? tool.value.rotation : 0;
+        const g = newPartGhost(t.defId, rot, at);
+        if (!legByLeg(t.defId)) return { ...d, ...g };
+        // Two-leg parts: the drop sets the first leg; the second is tapped next.
+        const hole = nearestHole(at);
+        const free = hole !== null && !occupancy(current).has(hole);
+        return {
+          ...d,
+          ...g,
+          ghost: g.ghost?.kind === 'part' ? { ...g.ghost, valid: free } : g.ghost,
+          edit: null,
+          firstLeg: free ? hole : null,
+        };
+      }
+      case 'new-wire': {
+        const hole = nearestHole(at);
+        const from = pointOf(t.from) ?? d.start;
+        const valid = hole !== null && hole !== t.from && !occupancy(current).has(hole);
+        return {
+          ...d,
+          ghost: { kind: 'rubber', from, to: pointOf(hole) ?? at, valid },
+          focus: hole,
+          edit:
+            valid && hole !== null
+              ? () => {
+                  const r = addWire(
+                    current,
+                    t.from,
+                    hole,
+                    defaultWireColor(t.from, hole, wirePalette.value),
+                  );
+                  return r.ok ? { ok: true, value: r.value.doc } : r;
+                }
+              : null,
+        };
+      }
+    }
+  }
+
+  /** How many more of `defId` may be placed; null when unlimited (REQ-LES-010). */
+  const left = (defId: string): number | null => {
+    const a = options.allowance?.();
+    if (!a) return null;
+    const rule = a.parts.find((x) => x.defId === defId);
+    if (!rule) return 0;
+    if (rule.max === undefined) return null;
+    const used = Object.values(doc.value.parts).filter(
+      (p) => p.defId === defId && !isLocked(p.id),
+    ).length;
+    return Math.max(0, rule.max - used);
+  };
+  /** Refuses adding a part the lesson doesn't offer, or one too many. */
+  const refusePart = (defId: string): boolean => {
+    if (left(defId) !== 0) return false;
+    const offered = options.allowance?.()?.parts.some((x) => x.defId === defId);
+    say(offered ? 'No more of those in this lesson' : "That part isn't in this lesson");
+    return true;
+  };
+  const wiresAllowed = () => options.allowance?.()?.wire ?? true;
+
+  const editor = {
+    history,
+    doc,
+    generation,
+    tool,
+    selection,
+    drag,
+    hoverGhost,
+    wirePalette,
+    meter,
+    meterConfig,
+    sheet,
+    sheetHeight,
+    menu,
+    notice,
+    undoable,
+    redoable,
+
+    say,
+    isLocked,
+    left,
+    wiresAllowed,
+    /** What a lesson lets the player add; null in free build. */
+    allowance: (): Allowance | null => options.allowance?.() ?? null,
+    dismissNotice() {
+      notice.value = null;
+    },
+
+    // ── Tools ──────────────────────────────────────────────────────────
+    startPlacing(defId: string) {
+      if (refusePart(defId)) return;
+      batch(() => {
+        tool.value = { kind: 'placing', defId, rotation: 0, first: null };
+        selection.value = null;
+        menu.value = null;
+        if (sheet.value === 'bin') sheet.value = null;
+      });
+    },
+    toggleWireMode() {
+      if (tool.value.kind !== 'wiring' && !wiresAllowed()) {
+        say('Wires are not part of this lesson');
+        return;
+      }
+      batch(() => {
+        tool.value =
+          tool.value.kind === 'wiring' ? { kind: 'select' } : { kind: 'wiring', from: null };
+        hoverGhost.value = null;
+        selection.value = null;
+      });
+    },
+    /** Escape: cancel a drag or tool step, else close the menu, else deselect. */
+    cancel() {
+      batch(() => {
+        if (drag.value) {
+          drag.value = null;
+          return;
+        }
+        if (menu.value) {
+          menu.value = null;
+          return;
+        }
+        const t = tool.value;
+        if (t.kind === 'placing' && t.first !== null) tool.value = { ...t, first: null };
+        else if (t.kind === 'placing') tool.value = { kind: 'select' };
+        else if (t.kind === 'wiring' && t.from !== null)
+          tool.value = { kind: 'wiring', from: null };
+        else if (t.kind === 'wiring') tool.value = { kind: 'select' };
+        else selection.value = null;
+        hoverGhost.value = null;
+      });
+    },
+
+    // ── Selection ──────────────────────────────────────────────────────
+    select(sel: Selection) {
+      batch(() => {
+        selection.value = sel;
+        menu.value = null;
+      });
+    },
+
+    // ── Placing and wiring by tap/click ────────────────────────────────
+    /** Placing tool: mouse hover shows a ghost. */
+    hoverAt(at: Point | null) {
+      const t = tool.value;
+      if (at === null) {
+        hoverGhost.value = null;
+        return;
+      }
+      if (t.kind === 'placing' && t.first !== null)
+        hoverGhost.value = legsGhost(t.defId, t.first, t.rotation, at).ghost;
+      else if (t.kind === 'placing') hoverGhost.value = newPartGhost(t.defId, t.rotation, at).ghost;
+      else if (t.kind === 'wiring' && t.from !== null) {
+        const hole = nearestHole(at);
+        const from = pointOf(t.from);
+        if (from) {
+          const valid = hole !== null && hole !== t.from && !occupancy(doc.value).has(hole);
+          hoverGhost.value = { kind: 'rubber', from, to: pointOf(hole) ?? at, valid };
+        }
+      } else hoverGhost.value = null;
+    },
+    /**
+     * Placing tool: click or tap places the part (REQ-INT-004). Two-leg parts take two taps:
+     * the first sets the first leg, the second places the other leg. Returns true if placed.
+     */
+    placeAt(at: Point): boolean {
+      const t = tool.value;
+      if (t.kind !== 'placing') return false;
+      if (legByLeg(t.defId)) {
+        if (t.first === null) {
+          const hole = nearestHole(at);
+          if (hole === null) return false;
+          if (occupancy(doc.value).has(hole)) {
+            say('That hole is already used');
+            return false;
+          }
+          tool.value = { ...t, first: hole };
+          hoverGhost.value = legsGhost(t.defId, hole, t.rotation, at).ghost;
+          return false;
+        }
+        const edit = legsGhost(t.defId, t.first, t.rotation, at).edit;
+        if (!edit) {
+          say("Can't place it there: a leg would be off the board or in a used hole");
+          return false;
+        }
+        const ok = apply(edit());
+        if (ok) {
+          tool.value = { kind: 'select' };
+          hoverGhost.value = null;
+          did('place');
+        }
+        return ok;
+      }
+      const g = newPartGhost(t.defId, t.rotation, at);
+      if (!g.edit) {
+        say("Can't place it there: a leg would be off the board or in a used hole");
+        return false;
+      }
+      const ok = apply(g.edit());
+      if (ok) {
+        tool.value = { kind: 'select' };
+        hoverGhost.value = null;
+        did('place');
+      }
+      return ok;
+    },
+    /** Enter while placing a two-leg part: place it in its default layout from the first leg. */
+    placeDefault(): boolean {
+      const t = tool.value;
+      if (t.kind !== 'placing' || t.first === null) return false;
+      const from = pointOf(t.first);
+      return from ? editor.placeAt(from) : false;
+    },
+    /** Wiring tool: first tap picks the start, second tap adds the wire (REQ-INT-012). */
+    wireTap(at: Point) {
+      const t = tool.value;
+      if (t.kind !== 'wiring') return;
+      const hole = nearestHole(at);
+      if (hole === null) return;
+      if (t.from === null) {
+        if (occupancy(doc.value).has(hole)) {
+          say('That hole is already used');
+          return;
+        }
+        tool.value = { kind: 'wiring', from: hole };
+        return;
+      }
+      if (hole === t.from) {
+        tool.value = { kind: 'wiring', from: null };
+        hoverGhost.value = null;
+        return;
+      }
+      const r = addWire(doc.value, t.from, hole, defaultWireColor(t.from, hole, wirePalette.value));
+      if (r.ok) {
+        history.value = commit(history.value, r.value.doc);
+        tool.value = { kind: 'wiring', from: null };
+        hoverGhost.value = null;
+        did('place');
+      } else say(r.error.detail);
+    },
+
+    // ── Dragging ───────────────────────────────────────────────────────
+    beginDrag(target: DragTarget, at: Point) {
+      // A locked battery's body may still move: that changes nothing in the circuit (REQ-LES-010).
+      const bodyOnly =
+        target.kind === 'part' &&
+        !!defOf(doc.value.parts[target.partId]?.defId ?? '')?.flexibleLeads;
+      const lockedId = bodyOnly
+        ? undefined
+        : target.kind === 'part' || target.kind === 'leg'
+          ? target.partId
+          : target.kind === 'wire-end' || target.kind === 'bend' || target.kind === 'wire-middle'
+            ? target.wireId
+            : undefined;
+      if (refuseLocked(lockedId)) {
+        // Still select it, so the inspector shows the lesson's part.
+        const kind = target.kind === 'part' || target.kind === 'leg' ? 'part' : 'wire';
+        editor.select({ kind, id: lockedId as string });
+        return;
+      }
+      if (target.kind === 'new-part' && refusePart(target.defId)) return;
+      if (target.kind === 'new-wire' && !wiresAllowed()) {
+        say('Wires are not part of this lesson');
+        return;
+      }
+      const start = target.kind === 'new-wire' ? (pointOf(target.from) ?? at) : at;
+      const d: Drag = { target, start, ghost: null, focus: null, edit: null };
+      batch(() => {
+        menu.value = null;
+        hoverGhost.value = null;
+        drag.value = dragUpdate(d, at);
+        if (target.kind === 'part' || target.kind === 'leg')
+          selection.value = { kind: 'part', id: target.partId };
+        if (target.kind === 'wire-end' || target.kind === 'bend' || target.kind === 'wire-middle') {
+          selection.value = { kind: 'wire', id: target.wireId };
+        }
+      });
+    },
+    updateDrag(at: Point) {
+      const d = drag.value;
+      if (d) drag.value = dragUpdate(d, at);
+    },
+    endDrag() {
+      const d = drag.value;
+      if (!d) return;
+      batch(() => {
+        drag.value = null;
+        if (d.probeDrop) {
+          meter.value = { ...meter.value, [d.probeDrop.color]: d.probeDrop.hole };
+          return;
+        }
+        if (d.target.kind === 'new-part' && d.firstLeg) {
+          tool.value = { kind: 'placing', defId: d.target.defId, rotation: 0, first: d.firstLeg };
+          selection.value = null;
+          return;
+        }
+        if (d.edit) {
+          const ok = apply(d.edit(), true);
+          if (ok && d.target.kind === 'new-part') tool.value = { kind: 'select' };
+          if (ok && (d.target.kind === 'new-part' || d.target.kind === 'new-wire')) did('place');
+        }
+      });
+    },
+    cancelDrag() {
+      drag.value = null;
+    },
+
+    // ── Edits on the selection ─────────────────────────────────────────
+    rotateSelected() {
+      const t = tool.value;
+      if (t.kind === 'placing') {
+        const def = defOf(t.defId);
+        if (def && rotatable(def)) tool.value = { ...t, rotation: nextRotation(t.rotation) };
+        return;
+      }
+      const s = selection.value;
+      if (s?.kind !== 'part' || !editor.partActions(s.id).rotate || refuseLocked(s.id)) return;
+      apply(rotatePart(doc.value, catalog, s.id));
+    },
+    /** F, or the Flip button: swap a polarized part's legs (REQ-INT-020). */
+    flipSelected() {
+      const s = selection.value;
+      if (s?.kind !== 'part' || !editor.partActions(s.id).flip || refuseLocked(s.id)) return;
+      if (apply(flipPart(doc.value, catalog, s.id))) did('flip');
+    },
+    /** Which of Rotate and Flip apply to a placed part (REQ-INT-009, REQ-INT-020). */
+    partActions(partId: string): { rotate: boolean; flip: boolean } {
+      const part = doc.value.parts[partId];
+      const def = part ? defOf(part.defId) : null;
+      return { rotate: !!def && rotatable(def), flip: !!def && flippable(def) };
+    },
+    deleteSelected() {
+      const s = selection.value;
+      if (!s || refuseLocked(s.id)) return;
+      batch(() => {
+        if (apply(deleteItem(doc.value, s.id))) {
+          selection.value = null;
+          did('delete');
+        }
+        menu.value = null;
+      });
+    },
+    /** Replace a damaged part (REQ-FAIL-015): one undoable edit; returns the new id. */
+    replace(partId: string): string | null {
+      const r = replacePart(doc.value, partId, reserved());
+      if (!r.ok) {
+        say(r.error.detail);
+        return null;
+      }
+      batch(() => {
+        history.value = commit(history.value, r.value.doc);
+        if (selection.value?.id === partId || selection.value === null)
+          selection.value = { kind: 'part', id: r.value.partId };
+        menu.value = null;
+      });
+      return r.value.partId;
+    },
+    setVariant(partId: string, defId: string) {
+      if (refuseLocked(partId)) return;
+      const current = doc.value.parts[partId]?.defId;
+      if (current !== defId && refusePart(defId)) return;
+      apply(setVariant(doc.value, catalog, partId, defId));
+    },
+    setWireColor(wireId: string, color: WireColor) {
+      if (refuseLocked(wireId)) return;
+      batch(() => {
+        wirePalette.value = color;
+        apply(setWireColor(doc.value, wireId, color));
+      });
+    },
+    removeBend(wireId: string, index: number) {
+      if (refuseLocked(wireId)) return;
+      apply(removeBend(doc.value, wireId, index));
+    },
+
+    // ── History ────────────────────────────────────────────────────────
+    undo() {
+      batch(() => {
+        const before = history.value;
+        history.value = undo(history.value);
+        dropStaleSelection();
+        if (history.value !== before) did('undo');
+      });
+    },
+    redo() {
+      batch(() => {
+        history.value = redo(history.value);
+        dropStaleSelection();
+      });
+    },
+    /** Board settings that change connectivity (split rails) are undoable edits. */
+    setBoard(board: CircuitDocument['board']) {
+      apply({ ok: true, value: { ...doc.value, board } });
+    },
+    /** Replaces the document without history (tests, lessons later). */
+    resetDocument(next: CircuitDocument) {
+      batch(() => {
+        history.value = createHistory(next);
+        selection.value = null;
+        generation.value++;
+      });
+    },
+
+    // ── Meter and panels ───────────────────────────────────────────────
+    setMeterMode(mode: MeterMode) {
+      meter.value = { ...meter.value, mode };
+    },
+    setProbe(color: 'red' | 'black', hole: HoleKey | null) {
+      meter.value = { ...meter.value, [color]: hole };
+    },
+    openSheet(name: SheetName | null) {
+      batch(() => {
+        sheet.value = name;
+        sheetHeight.value = 'half';
+      });
+    },
+    setSheetHeight(h: SheetHeight) {
+      sheetHeight.value = h;
+    },
+    openMenu(m: MenuState | null) {
+      batch(() => {
+        menu.value = m;
+        if (m) selection.value = { kind: m.target.kind, id: m.target.id };
+      });
+    },
+  };
+
+  function dropStaleSelection() {
+    const s = selection.value;
+    if (!s) return;
+    const exists = s.kind === 'part' ? doc.value.parts[s.id] : doc.value.wires[s.id];
+    if (!exists) selection.value = null;
+  }
+
+  return editor;
+}
+
+export type Editor = ReturnType<typeof createEditor>;
+
+/** Index at which a new bend point near `p` belongs in the wire's path. */
+export function insertionIndex(
+  from: HoleKey,
+  to: HoleKey,
+  bends: readonly Point[],
+  p: Point,
+): number {
+  const a = holePoint(from);
+  const b = holePoint(to);
+  if (!a || !b) return bends.length;
+  const path = [a, ...bends, b];
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < path.length - 1; i++) {
+    const d = distToSegment(p, path[i] as Point, path[i + 1] as Point);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+function distToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}

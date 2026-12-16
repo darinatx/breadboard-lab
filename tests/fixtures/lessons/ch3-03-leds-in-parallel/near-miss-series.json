@@ -1,0 +1,71 @@
+{
+  "kind": "near-miss",
+  "description": "Branches chained in series",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-470",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:7",
+          "2": "a10"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "led-red",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b10",
+          "cathode": "b12"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "resistor-470",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "a12",
+          "2": "a16"
+        }
+      },
+      "p4": {
+        "id": "p4",
+        "defId": "led-red",
+        "label": "p4",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b16",
+          "cathode": "b18"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "a18",
+        "to": "bottom-:14",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

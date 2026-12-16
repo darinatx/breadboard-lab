@@ -1,0 +1,152 @@
+{
+  "id": "ch1-why-the-resistor",
+  "chapter": 1,
+  "order": 5,
+  "title": "Why the resistor?",
+  "mode": "steps",
+  "intro": "A **resistor** limits the **current**: how much electricity flows. A red LED can take about 20 thousandths of an amp, written **20 mA**. Much more and it burns out.\n\nIn this lesson you'll take the resistor out on purpose to see what happens. Burning out a part here won't cost you a star.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:3",
+            "-": "bottom-:3"
+          }
+        },
+        "R1": {
+          "id": "R1",
+          "defId": "resistor-470",
+          "label": "R1",
+          "rotation": 0,
+          "pinHoles": {
+            "1": "bottom+:7",
+            "2": "a10"
+          }
+        },
+        "LED1": {
+          "id": "LED1",
+          "defId": "led-red",
+          "label": "LED1",
+          "rotation": 0,
+          "pinHoles": {
+            "anode": "b10",
+            "cathode": "b12"
+          }
+        }
+      },
+      "wires": {
+        "W1": {
+          "id": "W1",
+          "from": "a12",
+          "to": "bottom-:9",
+          "color": "black",
+          "bendPoints": []
+        }
+      }
+    },
+    "locked": ["B1", "W1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "resistor-470",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "remove",
+      "text": "Select the resistor [R1] and press **Delete** (the trash can).",
+      "check": {
+        "kind": "action",
+        "action": "delete"
+      },
+      "marks": {
+        "roles": ["R1"]
+      }
+    },
+    {
+      "id": "burn",
+      "text": "Put a wire where [R1] was: from the red **+** rail to row **10**, at the marked holes. Press **Run** and watch [LED1].",
+      "check": {
+        "kind": "damaged",
+        "role": "LED1"
+      },
+      "tip": "Press **Wire**, then drag between the two holes.",
+      "marks": {
+        "holes": ["bottom+:7", "a10"]
+      }
+    },
+    {
+      "id": "fix",
+      "text": "Too much current burned [LED1] out. Press **Stop**. Swap your wire for a **470 Ω** resistor, select [LED1], press **Replace**, then **Run**.",
+      "check": {
+        "kind": "all",
+        "of": [
+          {
+            "kind": "part-state",
+            "role": "LED1",
+            "state": "lit",
+            "value": true
+          },
+          {
+            "kind": "no-damage"
+          }
+        ]
+      },
+      "tip": "Delete the wire first, then pick the resistor from the parts bin."
+    }
+  ],
+  "hints": [
+    {
+      "text": "Something in the loop has to limit the current. Without a resistor, only the LED is in the way, and an LED can't limit current."
+    },
+    {
+      "text": "Stop first. The resistor goes from the + rail into row **10**, where your wire is now."
+    },
+    {
+      "text": "Delete the wire, put a 470 Ω resistor from the + rail to **c10** as shown, replace [LED1], and press Run.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "c10"
+            }
+          }
+        ],
+        "wires": []
+      }
+    }
+  ],
+  "detectors": ["led-backwards"],
+  "recap": "Without a resistor, the battery pushed far more than 20 mA through [LED1], and it burned out in a moment. With [R1] back in the loop, the current is **{{LED1.current}}**: bright, and safe.\n\nAlmost every LED needs a resistor in its loop."
+}

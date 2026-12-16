@@ -1,0 +1,62 @@
+{
+  "kind": "solution",
+  "description": "LED bent from d10 to b12",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:3",
+          "-": "bottom-:3"
+        }
+      },
+      "R1": {
+        "id": "R1",
+        "defId": "resistor-470",
+        "label": "R1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:7",
+          "2": "a10"
+        }
+      }
+    },
+    "wires": {
+      "W1": {
+        "id": "W1",
+        "from": "a12",
+        "to": "bottom-:9",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  },
+  "events": [
+    {
+      "add": {
+        "parts": [
+          {
+            "id": "p1",
+            "defId": "led-red",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "d10",
+              "cathode": "b12"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "run": 1
+    }
+  ]
+}

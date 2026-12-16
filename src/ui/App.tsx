@@ -1,0 +1,335 @@
+/** App shell and layout (Phase 1 design §8, Phase 3 design §10; REQ-MOB-001, 008, 009). */
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { BoardSvg } from '../render/BoardSvg.tsx';
+import type { AppStore } from '../store/appStore.ts';
+import { BottomSheet } from './BottomSheet.tsx';
+import {
+  ContextMenu,
+  HistoryButtons,
+  MeterButton,
+  Notice,
+  PhoneToolbar,
+  RunControls,
+  WireButton,
+} from './controls.tsx';
+import { HoleReadout } from './HoleReadout.tsx';
+import { Inspector } from './Inspector.tsx';
+import { inspectorSide } from './inspectorSide.ts';
+import { Multimeter } from './Multimeter.tsx';
+import { placingText } from './placingText.ts';
+import { PartsBin } from './PartsBin.tsx';
+import { FailureCard } from './FailureCard.tsx';
+import { useFailSounds } from './useFailSounds.ts';
+import { PanelButton, PanelHost } from './Settings.tsx';
+import { Icon } from './kit/icons.tsx';
+import { ZoomControls } from './ZoomControls.tsx';
+import { ConfirmDialog } from './lesson/ConfirmDialog.tsx';
+import { CompletionDialog, LessonIntro } from './lesson/LessonDialogs.tsx';
+import { LessonList } from './lesson/LessonList.tsx';
+import { LessonPanel } from './lesson/LessonPanel.tsx';
+import { LessonStrip } from './lesson/LessonStrip.tsx';
+import { MistakeCard } from './lesson/MistakeCard.tsx';
+import { Panel } from './kit/kit.tsx';
+
+const PHONE_MAX = 599;
+/** The parts panel starts open from this shell width (design §10: collapsible). */
+const BIN_OPEN_MIN = 1024;
+
+/** The lesson list, or the workbench for a lesson or free build (REQ-LES-009). */
+export function App(props: { store: AppStore }) {
+  const { store } = props;
+  useFailSounds(store);
+  return store.lessons.screen.value.kind === 'list' ? (
+    <LessonList store={store} />
+  ) : (
+    <Workbench store={store} />
+  );
+}
+
+function Workbench(props: { store: AppStore }) {
+  const { store } = props;
+  const areaRef = useRef<HTMLDivElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  // Start from the window width so the first paint already has the right panels.
+  const [shellWidth, setShellWidth] = useState(() =>
+    typeof window === 'undefined' ? 0 : window.innerWidth,
+  );
+  const [binPref, setBinPref] = useState<boolean | null>(null);
+
+  useLayoutEffect(() => {
+    const el = areaRef.current;
+    const shell = shellRef.current;
+    if (!el || !shell) return;
+    // A size change with the window unchanged is a panel opening or closing (REQ-BB-011).
+    let win = { w: -1, h: -1 };
+    const measure = () => {
+      const now = { w: window.innerWidth, h: window.innerHeight };
+      const r = el.getBoundingClientRect();
+      store.setArea(
+        { w: el.clientWidth, h: el.clientHeight },
+        { left: r.left, top: r.top, windowResized: now.w !== win.w || now.h !== win.h },
+      );
+      win = now;
+      store.layout.value = shell.clientWidth <= PHONE_MAX ? 'phone' : 'wide';
+      setShellWidth(shell.clientWidth);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(shell);
+    const unlock = () => (store.gestured.value = true);
+    const interacted = () => store.interacted();
+    window.addEventListener('pointerdown', interacted, { capture: true });
+    window.addEventListener('keydown', interacted, { capture: true });
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('pointerdown', interacted, { capture: true });
+      window.removeEventListener('keydown', interacted, { capture: true });
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [store]);
+
+  const phone = store.layout.value === 'phone';
+  const sel = store.editor.selection.value;
+  const inspectorRef = useRef<HTMLElement>(null);
+  const [side, setSide] = useState<'left' | 'right'>('right');
+  const [leftX, setLeftX] = useState(12);
+  const [rightX, setRightX] = useState(12);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const lessons = store.lessons;
+  const lesson = lessons.lesson.value;
+  // Opening a lesson or free build resets the bin to its default for the window (REQ-INT-001).
+  const lessonId = lesson?.id ?? null;
+  useLayoutEffect(() => setBinPref(null), [lessonId]);
+  // Re-check on view and document changes too (reading the signals subscribes).
+  const view = store.viewport.value;
+  const editedDoc = store.editor.doc.value;
+  // The meter card never covers a marked hole: it moves top-right when bottom-right would
+  // (REQ-LES-021; guidelines: Meter card). The view itself is left alone.
+  const marks = lessons.marks.value;
+  const meterRef = useRef<HTMLDivElement>(null);
+  const [meterTop, setMeterTop] = useState(false);
+  useLayoutEffect(() => {
+    const card = meterRef.current;
+    const area = areaRef.current;
+    if (!card || !area) return setMeterTop(false);
+    // The marked hole: the ring's centre (steady while the ring pulses) and an 8 px margin.
+    const rings = [...area.querySelectorAll('.lesson-marker__ring')].map((r) => {
+      const b = r.getBoundingClientRect();
+      const x = b.left + b.width / 2;
+      const y = b.top + b.height / 2;
+      return { left: x - 8, right: x + 8, top: y - 8, bottom: y + 8 };
+    });
+    if (rings.length === 0) return setMeterTop(false);
+    const a = area.getBoundingClientRect();
+    const zoom = area.querySelector('.zoom-float')?.getBoundingClientRect();
+    const gap = a.right - card.getBoundingClientRect().right;
+    const w = card.offsetWidth;
+    const h = card.offsetHeight;
+    const x0 = a.right - gap - w;
+    const bottomTop = a.bottom - gap - h;
+    const topTop = (zoom ? zoom.bottom : a.top) + gap;
+    const covers = (top: number) =>
+      rings.some((r) => r.left < x0 + w && r.right > x0 && r.top < top + h && r.bottom > top);
+    setMeterTop(covers(bottomTop) && !covers(topTop));
+  }, [marks, view, store.editor.meter.value.mode, phone]);
+  // Dragging draws a preview in place of the item, so measure once the drag ends.
+  const dragging = store.editor.drag.value !== null;
+  useLayoutEffect(() => {
+    const aside = inspectorRef.current;
+    const area = areaRef.current;
+    const shell = aside?.offsetParent;
+    if (!sel || dragging || !aside || !area || !(shell instanceof HTMLElement)) return;
+    const sh = shell.getBoundingClientRect();
+    const a = area.getBoundingClientRect();
+    const w = aside.offsetWidth;
+    const top = sh.top + aside.offsetTop;
+    const bottom = top + aside.offsetHeight;
+    // The board area's right edge: a docked lesson panel sits beyond it.
+    const right = { left: a.right - 12 - w, right: a.right - 12, top, bottom };
+    const left = { left: a.left + 12, right: a.left + 12 + w, top, bottom };
+    const attr = sel.kind === 'part' ? 'data-part-id' : 'data-wire-id';
+    const el = document.querySelector(`svg.board [${attr}="${sel.id}"]:not([data-ghost])`);
+    setLeftX(a.left - sh.left + 12);
+    setRightX(sh.right - a.right + 12);
+    setSide(inspectorSide(el ? el.getBoundingClientRect() : null, right, left));
+  }, [sel, view, editedDoc, dragging, phone, lesson]);
+  const meterOn = store.editor.meter.value.mode !== 'off';
+  const placing = store.editor.tool.value;
+  const placingEntry = placing.kind === 'placing' ? store.catalog.variant(placing.defId) : null;
+  const placingDef = placingEntry?.ok ? placingEntry.value.def : null;
+  const binOpen = binPref ?? shellWidth >= BIN_OPEN_MIN;
+  // Steps lessons: whether the parts bin shows, and on phones the lesson sheet opens for a
+  // step that needs Next or shows a figure (design §10.6).
+  const binShowing = phone ? store.editor.sheet.value === 'bin' : binOpen;
+  useEffect(() => lessons.setBinOpen(binShowing), [binShowing]);
+  const stepId = lessons.step.value?.id;
+  const introOpen = lessons.introOpen.value;
+  useEffect(() => {
+    const g = lessons.step.peek();
+    if (!phone || introOpen || !g || !(g.check.kind === 'info' || g.figure)) return;
+    store.editor.openSheet('lesson');
+  }, [stepId, phone, introOpen]);
+  // A Settings or Help panel takes the right edge; the inspector moves aside (guidelines §4).
+  const shownSide = store.panel.value ? 'left' : side;
+
+  return (
+    <div
+      class={`shell${sel && !phone ? ' shell--inspecting' : ''}${lesson ? ' shell--lesson' : ''}`}
+      ref={shellRef}
+    >
+      <header class="bar">
+        <button
+          type="button"
+          class="button button--ghost bar__back"
+          data-testid="back-to-lessons"
+          onClick={() =>
+            lesson && lessons.dirty.value ? setConfirmExit(true) : lessons.showList()
+          }
+        >
+          <Icon name="back" />
+          <span class="button__text">Lessons</span>
+        </button>
+        <h1 class="bar__title" data-testid="bar-title">
+          {lesson ? lesson.title : 'Free build'}
+        </h1>
+        <div class="bar__tools wide-only" role="toolbar" aria-label="Building tools">
+          <div class="bar__group" role="group" aria-label="Build">
+            <button
+              type="button"
+              class="button"
+              aria-pressed={binOpen}
+              aria-controls="parts-panel"
+              data-testid="parts-toggle"
+              onClick={() => setBinPref(!binOpen)}
+            >
+              <Icon name="plus" />
+              <span class="button__text">Parts</span>
+            </button>
+            <WireButton store={store} />
+            <MeterButton store={store} />
+          </div>
+          <div class="bar__group" role="group" aria-label="Run">
+            <RunControls store={store} />
+          </div>
+          <div class="bar__group" role="group" aria-label="Edit">
+            <HistoryButtons store={store} />
+          </div>
+        </div>
+        <div class="bar__actions">
+          <PanelButton store={store} name="help">
+            <Icon name="help" />
+            <span class="button__text">Help</span>
+          </PanelButton>
+          <PanelButton store={store} name="settings">
+            <Icon name="settings" />
+            <span class="button__text">Settings</span>
+          </PanelButton>
+        </div>
+      </header>
+      <aside class="side side--bin wide-only" id="parts-panel" aria-label="Parts" hidden={!binOpen}>
+        <h2 class="side__title">Parts</h2>
+        <PartsBin store={store} />
+      </aside>
+      <main class="stage">
+        {lesson && phone && <LessonStrip store={store} />}
+        <div class="board-area" ref={areaRef} data-testid="board-area">
+          <BoardSvg store={store} />
+          {/* The board's top-left corner: the running pill, then the mode banner, stacked. */}
+          <div class="board-corner">
+            {store.sim.running.value && (
+              <div class="run-pill" role="status" data-testid="running">
+                <span class="run-pill__dot" aria-hidden="true" />
+                Running
+              </div>
+            )}
+            {placing.kind !== 'select' && (
+              <div class="mode-banner" role="status">
+                {placing.kind === 'placing'
+                  ? placingText(placingDef, placing.first, { phone })
+                  : placing.from
+                    ? `Wire from ${placing.from}: tap another hole`
+                    : 'Wire mode: drag or tap two holes'}
+                <button type="button" class="button" onClick={() => store.editor.cancel()}>
+                  {placing.kind === 'placing' ? 'Cancel' : 'Done'}
+                </button>
+              </div>
+            )}
+          </div>
+          <HoleReadout store={store} />
+          <div class="zoom-float">
+            <ZoomControls store={store} />
+          </div>
+          {!phone && meterOn && (
+            <div ref={meterRef} class={`meter-float${meterTop ? ' meter-float--top' : ''}`}>
+              <Multimeter store={store} />
+            </div>
+          )}
+          <ContextMenu store={store} />
+          <Notice store={store} />
+          <FailureCard store={store} phone={phone} />
+          {lesson && <MistakeCard store={store} phone={phone} />}
+          <PanelHost store={store} phone={phone} />
+        </div>
+        {phone && (
+          <>
+            <BottomSheet store={store} name="bin" title="Parts">
+              <PartsBin store={store} />
+            </BottomSheet>
+            <BottomSheet store={store} name="inspector" title="Inspector">
+              <Inspector store={store} />
+            </BottomSheet>
+            <BottomSheet store={store} name="meter" title="Multimeter" fit>
+              <Multimeter store={store} bare />
+            </BottomSheet>
+            {lesson && (
+              <BottomSheet store={store} name="lesson" title="Lesson">
+                <LessonPanel store={store} phone />
+              </BottomSheet>
+            )}
+          </>
+        )}
+      </main>
+      {lesson && !phone && (
+        <aside class="side side--lesson" aria-label="Lesson">
+          <Panel title="Goals" class="panel--lesson">
+            <LessonPanel store={store} />
+          </Panel>
+        </aside>
+      )}
+      {sel && !phone && (
+        <aside
+          ref={inspectorRef}
+          class="side side--inspector"
+          aria-label="Inspector"
+          data-side={shownSide}
+          style={
+            shownSide === 'left' ? { left: `${leftX}px`, right: 'auto' } : { right: `${rightX}px` }
+          }
+        >
+          <Inspector store={store} onClose={() => store.editor.select(null)} />
+        </aside>
+      )}
+      <PhoneToolbar store={store} />
+      <LessonIntro store={store} phone={phone} />
+      <CompletionDialog store={store} phone={phone} />
+      {confirmExit && (
+        <ConfirmDialog
+          title="Leave the lesson?"
+          confirm="Leave"
+          phone={phone}
+          onConfirm={() => {
+            setConfirmExit(false);
+            lessons.exitLesson();
+          }}
+          onCancel={() => setConfirmExit(false)}
+        >
+          Your circuit isn't saved. Your stars so far are kept.
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}

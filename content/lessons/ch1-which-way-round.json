@@ -1,0 +1,144 @@
+{
+  "id": "ch1-which-way-round",
+  "chapter": 1,
+  "order": 3,
+  "title": "Which way round?",
+  "mode": "steps",
+  "intro": "An **LED** (light-emitting diode) only lights when current goes through it one way: in at its **long leg**, the **anode** (+), and out at its **short leg**, the **cathode** (−). So the anode faces the battery's + side.\n\nThe LED in this circuit has been put in backwards.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:3",
+            "-": "bottom-:3"
+          }
+        },
+        "R1": {
+          "id": "R1",
+          "defId": "resistor-470",
+          "label": "R1",
+          "rotation": 0,
+          "pinHoles": {
+            "1": "bottom+:7",
+            "2": "a10"
+          }
+        },
+        "LED1": {
+          "id": "LED1",
+          "defId": "led-red",
+          "label": "LED1",
+          "rotation": 0,
+          "pinHoles": {
+            "anode": "c12",
+            "cathode": "c10"
+          }
+        }
+      },
+      "wires": {
+        "W1": {
+          "id": "W1",
+          "from": "a12",
+          "to": "bottom-:9",
+          "color": "black",
+          "bendPoints": []
+        }
+      }
+    },
+    "locked": ["B1", "R1", "W1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor",
+      "part": "R1"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "led-red",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": false,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "try",
+      "text": "Press **Run** and watch [LED1]. Backwards, it stays dark.",
+      "check": {
+        "kind": "action",
+        "action": "run"
+      },
+      "marks": {
+        "roles": ["LED1"]
+      }
+    },
+    {
+      "id": "flip",
+      "text": "Turn it round. Select [LED1], then press **Flip** (the ⇄ arrows) to swap its legs.",
+      "check": {
+        "kind": "action",
+        "action": "flip"
+      },
+      "tip": "Flip swaps the two legs without moving the part.",
+      "marks": {
+        "roles": ["LED1"]
+      }
+    },
+    {
+      "id": "lit",
+      "text": "The long leg now faces the battery's + side. Press **Run** if the simulation is stopped, and watch [LED1] light.",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "The long leg (+) has to connect towards the battery's **+** side, through [R1]."
+    },
+    {
+      "text": "[R1] reaches row **10**, so the long leg belongs in row 10 and the short leg in row 12."
+    },
+    {
+      "text": "Select [LED1] and press **Flip** (the ⇄ arrows), or put a new LED in as shown.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "d10",
+              "cathode": "d12"
+            }
+          }
+        ],
+        "wires": []
+      }
+    }
+  ],
+  "detectors": ["led-backwards"],
+  "recap": "An LED only lights when current goes in at its long leg (**anode**, +) and out at its short leg (**cathode**, −). Backwards, it stayed dark. Turned round, **{{LED1.current}}** goes in at the long leg, and it lights.\n\nOn a real LED, the rim is also flat on the short leg's side."
+}

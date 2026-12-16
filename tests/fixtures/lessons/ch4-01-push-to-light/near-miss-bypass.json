@@ -1,0 +1,63 @@
+{
+  "kind": "near-miss",
+  "description": "LED wired around the button",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-470",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:7",
+          "2": "a10"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "pushbutton-tactile",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "1a": "e10",
+          "1b": "f10",
+          "2a": "e12",
+          "2b": "f12"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "led-red",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b10",
+          "cathode": "b13"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "a13",
+        "to": "bottom-:10",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "id": "ch4-02-on-and-off",
+  "chapter": 4,
+  "order": 2,
+  "title": "On and off",
+  "intro": "A **slide switch** has three legs. The middle one, **common**, connects to leg **A** or leg **B**, depending on where the switch is.\n\nThe letters on the switch show which leg is which. Wire it so [LED1] is on with [SW1] at **A** and off at **B**. Then press **Run** and flip [SW1]: click or touch its handle.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "SW1": {
+      "kind": "slide-switch"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "slide-switch-spdt",
+      "max": 1
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    },
+    {
+      "defId": "resistor-470",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "switch",
+      "text": "[LED1] is on at A and off at B",
+      "check": {
+        "kind": "conditional",
+        "inputs": [
+          {
+            "role": "SW1",
+            "key": "position"
+          }
+        ],
+        "cases": [
+          {
+            "values": ["a"],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": true
+            }
+          },
+          {
+            "values": ["b"],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Power goes into the **middle** leg. Whichever side the switch is on gets the power."
+    },
+    {
+      "text": "Each leg of the switch is in its own row. Feed the middle row from the resistor, and take the LED from the **A** row."
+    },
+    {
+      "text": "Switch in rows 10, 11 and 12. 470 Ω from the + rail to row 11, LED from row 10 to row 7, wire from row 7 to the − rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:8",
+              "2": "a11"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "slide-switch-spdt",
+            "label": "p2",
+            "rotation": 0,
+            "pinHoles": {
+              "a": "c10",
+              "common": "c11",
+              "b": "c12"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "led-red",
+            "label": "p3",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b10",
+              "cathode": "b7"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "a7",
+            "to": "bottom-:5",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["led-backwards", "one-strip"],
+  "recap": "At A the common leg feeds [LED1]; at B it feeds the empty B row instead, and the loop is broken.\n\nWith a second LED on the B row, the switch would choose which one lights."
+}

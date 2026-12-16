@@ -1,0 +1,88 @@
+{
+  "id": "ch2-01-measuring-volts",
+  "chapter": 2,
+  "order": 1,
+  "title": "Measuring volts",
+  "mode": "steps",
+  "intro": "A **multimeter** measures what you can't see. In **V** mode it shows the **voltage** between its two probes: how hard the battery pushes the current. Voltage is measured in **volts** (V).\n\nMeasure the battery [B1]. The red probe goes on its + side, the black probe on its − side.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"],
+    "meter": "off"
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    }
+  },
+  "bin": [],
+  "tools": {
+    "wire": false,
+    "meter": true
+  },
+  "objectives": [
+    {
+      "id": "open",
+      "text": "Open the multimeter: press **Meter** in the toolbar.",
+      "check": {
+        "kind": "action",
+        "action": "open-meter"
+      }
+    },
+    {
+      "id": "volts",
+      "text": "Set the meter to **V**. Put the **red** probe in the **+** rail and the **black** probe in the **−** rail, at the marked holes. Then press **Run**.",
+      "check": {
+        "kind": "meter-reading",
+        "mode": "V",
+        "min": 8.8,
+        "max": 9.1
+      },
+      "tip": "Drag each probe's tip onto a hole.",
+      "marks": {
+        "holes": ["bottom+:5", "bottom-:5"]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "The meter needs to be in **V** mode, and the simulation running."
+    },
+    {
+      "text": "The red probe goes on the **+** side, the black probe on the **−** side. Any hole on a rail is joined to the whole rail."
+    },
+    {
+      "text": "Red probe in the red + rail, black probe in the blue − rail, as shown.",
+      "ghost": {
+        "parts": [],
+        "wires": [],
+        "meter": {
+          "mode": "V",
+          "red": "bottom+:5",
+          "black": "bottom-:5"
+        }
+      }
+    }
+  ],
+  "detectors": [],
+  "recap": "The meter reads the battery's voltage, **{{B1.voltage}}**. It touches the circuit at two points and draws almost no current, so measuring changes nothing.\n\nSwap the probes and the meter shows the same voltage with a minus sign."
+}

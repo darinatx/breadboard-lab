@@ -1,0 +1,66 @@
+{
+  "kind": "solution",
+  "description": "Rows 24 to 26",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      }
+    },
+    "wires": {}
+  },
+  "events": [
+    {
+      "next": true
+    },
+    {
+      "add": {
+        "parts": [
+          {
+            "id": "p1",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:19",
+              "2": "a24"
+            }
+          },
+          {
+            "id": "p2",
+            "defId": "led-red",
+            "label": "p2",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "c24",
+              "cathode": "c26"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "from": "a26",
+            "to": "bottom-:20",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    },
+    {
+      "run": 1
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "//": "Pure modules: no DOM, no Node, no UI. See architecture.md \u00a72.1 and REQ-NFR-003.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": [
+    "types/pure-glob.d.ts",
+    "src/core",
+    "src/board",
+    "src/circuit",
+    "src/catalog",
+    "src/sim",
+    "src/mcu",
+    "src/lessons",
+    "src/parts/*/def.ts",
+    "src/parts/*/model.ts"
+  ],
+  "exclude": ["**/*.test.ts"]
+}

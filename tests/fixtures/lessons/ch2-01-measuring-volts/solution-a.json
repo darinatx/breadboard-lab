@@ -1,0 +1,35 @@
+{
+  "kind": "solution",
+  "description": "Probes next to the battery",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      }
+    },
+    "wires": {}
+  },
+  "events": [
+    {
+      "meter": {
+        "mode": "V",
+        "red": "bottom+:5",
+        "black": "bottom-:5"
+      }
+    },
+    {
+      "run": 1
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "kind": "solution",
+  "description": "Rows 10 to 18",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-470",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:7",
+          "2": "a10"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "pushbutton-tactile",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "1a": "e10",
+          "1b": "f10",
+          "2a": "e12",
+          "2b": "f12"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "pushbutton-tactile",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "1a": "e14",
+          "1b": "f14",
+          "2a": "e16",
+          "2b": "f16"
+        }
+      },
+      "p4": {
+        "id": "p4",
+        "defId": "led-red",
+        "label": "p4",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "c16",
+          "cathode": "c18"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "d12",
+        "to": "d14",
+        "color": "black",
+        "bendPoints": []
+      },
+      "w2": {
+        "id": "w2",
+        "from": "a18",
+        "to": "bottom-:14",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

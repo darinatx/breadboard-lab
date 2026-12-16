@@ -1,0 +1,148 @@
+{
+  "id": "ch2-04-bright-but-safe",
+  "chapter": 2,
+  "order": 4,
+  "title": "Bright but safe",
+  "intro": "This time the power is a **4 × AA pack**: 6 V. A red LED is brightest near its limit of 20 mA, and burns out above it.\n\nMake [LED1] bright, between **15 and 20 mA**, without burning anything out.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {},
+      "wires": {}
+    },
+    "locked": []
+  },
+  "roles": {
+    "LED1": {
+      "kind": "led"
+    },
+    "R1": {
+      "kind": "resistor"
+    }
+  },
+  "bin": [
+    {
+      "defId": "battery-aa4",
+      "max": 1
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    },
+    {
+      "defId": "resistor-100",
+      "max": 1
+    },
+    {
+      "defId": "resistor-150",
+      "max": 1
+    },
+    {
+      "defId": "resistor-180",
+      "max": 1
+    },
+    {
+      "defId": "resistor-220",
+      "max": 1
+    },
+    {
+      "defId": "resistor-270",
+      "max": 1
+    },
+    {
+      "defId": "resistor-330",
+      "max": 1
+    },
+    {
+      "defId": "resistor-470",
+      "max": 1
+    },
+    {
+      "defId": "resistor-1000",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": true
+  },
+  "objectives": [
+    {
+      "id": "range",
+      "text": "Get [LED1] to between 15 and 20 mA",
+      "check": {
+        "kind": "range",
+        "quantity": "current",
+        "role": "LED1",
+        "min": 0.015,
+        "max": 0.02
+      }
+    },
+    {
+      "id": "safe",
+      "text": "Nothing burns out",
+      "check": {
+        "kind": "no-damage"
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "The LED still drops about 2 V, so the resistor sees about **4 V** this time."
+    },
+    {
+      "text": "4 V ÷ 0.02 A = 200 Ω is the smallest safe value. A little above that keeps you under 20 mA."
+    },
+    {
+      "text": "Use the **220 Ω** resistor: pack on the rails, 220 Ω from the + rail to row 10, LED from row 10 to row 12, wire to the − rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "battery-aa4",
+            "label": "B1",
+            "rotation": 0,
+            "pinHoles": {
+              "+": "bottom+:1",
+              "-": "bottom-:1"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "resistor-220",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b10",
+              "cathode": "b12"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "a12",
+            "to": "bottom-:9",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["led-backwards"],
+  "recap": "[R1] at **{{R1.resistance}}** lets **{{LED1.current}}** through: bright, and under the 20 mA limit.\n\nWorking out the smallest safe resistor first, then picking the next value up, is how real designs are done."
+}

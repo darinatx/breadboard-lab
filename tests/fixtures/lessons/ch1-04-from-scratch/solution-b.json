@@ -1,0 +1,51 @@
+{
+  "kind": "solution",
+  "description": "1 kΩ and a green LED, top rails",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "top+:1",
+          "-": "top-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-1000",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "top+:7",
+          "2": "j10"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "led-green",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "i10",
+          "cathode": "i12"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "j12",
+        "to": "top-:9",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

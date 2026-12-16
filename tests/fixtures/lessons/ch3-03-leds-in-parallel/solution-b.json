@@ -1,0 +1,78 @@
+{
+  "kind": "solution",
+  "description": "Branches at rows 30 and 40, 1 kΩ",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-1000",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:24",
+          "2": "a30"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "led-red",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b30",
+          "cathode": "b32"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "resistor-1000",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:32",
+          "2": "a40"
+        }
+      },
+      "p4": {
+        "id": "p4",
+        "defId": "led-red",
+        "label": "p4",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b40",
+          "cathode": "b42"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "a32",
+        "to": "bottom-:25",
+        "color": "black",
+        "bendPoints": []
+      },
+      "w2": {
+        "id": "w2",
+        "from": "a42",
+        "to": "bottom-:34",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "id": "ch3-03-leds-in-parallel",
+  "chapter": 3,
+  "order": 3,
+  "title": "LEDs in parallel",
+  "intro": "In **parallel**, each part gets its own path between the same two points. Here: each LED gets its own resistor, and each branch runs from the + rail to the − rail.\n\nBuild two branches, one for [LED1] and one for [LED2].",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "R2": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    },
+    "LED2": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "led-red",
+      "max": 2
+    },
+    {
+      "defId": "resistor-470",
+      "max": 2
+    },
+    {
+      "defId": "resistor-1000",
+      "max": 2
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": true
+  },
+  "objectives": [
+    {
+      "id": "branch1",
+      "text": "[R1] and [LED1] form one branch",
+      "check": {
+        "kind": "connection",
+        "relation": "series",
+        "roles": ["R1", "LED1"]
+      }
+    },
+    {
+      "id": "branch2",
+      "text": "[R2] and [LED2] form another",
+      "check": {
+        "kind": "connection",
+        "relation": "series",
+        "roles": ["R2", "LED2"]
+      }
+    },
+    {
+      "id": "parallel",
+      "text": "Both branches return to the − rail",
+      "check": {
+        "kind": "connection",
+        "relation": "same-node",
+        "pins": ["LED1.cathode", "LED2.cathode"]
+      }
+    },
+    {
+      "id": "lit",
+      "text": "Both LEDs light",
+      "check": {
+        "kind": "all",
+        "of": [
+          {
+            "kind": "part-state",
+            "role": "LED1",
+            "state": "lit",
+            "value": true
+          },
+          {
+            "kind": "part-state",
+            "role": "LED2",
+            "state": "lit",
+            "value": true
+          }
+        ]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Build the circuit from lesson 1.6, then build it again a little further along the board. Both copies use the same rails."
+    },
+    {
+      "text": "Each branch: resistor from the + rail into a strip, LED from that strip into the next but one, wire back to the − rail."
+    },
+    {
+      "text": "Branch one in rows 10 to 12, branch two in rows 22 to 24, each with a 470 Ω resistor from the + rail and a wire to the − rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "led-red",
+            "label": "p2",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b10",
+              "cathode": "b12"
+            }
+          },
+          {
+            "id": "G4",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:17",
+              "2": "a22"
+            }
+          },
+          {
+            "id": "G5",
+            "defId": "led-red",
+            "label": "p2",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b22",
+              "cathode": "b24"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G3",
+            "from": "a12",
+            "to": "bottom-:9",
+            "color": "black",
+            "bendPoints": []
+          },
+          {
+            "id": "G6",
+            "from": "a24",
+            "to": "bottom-:19",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["led-backwards", "one-strip"],
+  "recap": "Each branch sees the full battery, so each LED gets its own **{{LED1.current}}**, as if the other weren't there. The battery supplies both currents added together.\n\nThat's why the lights in a house are in parallel: switching one off doesn't affect the others."
+}

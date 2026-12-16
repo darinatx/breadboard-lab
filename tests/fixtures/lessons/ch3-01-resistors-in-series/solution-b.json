@@ -1,0 +1,66 @@
+{
+  "kind": "solution",
+  "description": "Meter across the first resistor",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-470",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:19",
+          "2": "a24"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "resistor-470",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "c24",
+          "2": "c28"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "led-red",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b28",
+          "cathode": "b30"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "a30",
+        "to": "bottom-:24",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  },
+  "meter": {
+    "mode": "V",
+    "red": "bottom+:19",
+    "black": "e24"
+  }
+}

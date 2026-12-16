@@ -1,0 +1,62 @@
+{
+  "kind": "solution",
+  "description": "Switch at rows 10 to 12",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-470",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:8",
+          "2": "a11"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "slide-switch-spdt",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "a": "c10",
+          "common": "c11",
+          "b": "c12"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "led-red",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b10",
+          "cathode": "b7"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "a7",
+        "to": "bottom-:5",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

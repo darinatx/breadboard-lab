@@ -1,0 +1,42 @@
+{
+  "kind": "solution",
+  "description": "Points at other holes of the same strips; wire e10 to f10",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {},
+    "wires": {}
+  },
+  "events": [
+    {
+      "next": true
+    },
+    {
+      "point": "a10"
+    },
+    {
+      "point": "j10"
+    },
+    {
+      "point": "top+:30"
+    },
+    {
+      "add": {
+        "wires": [
+          {
+            "id": "w1",
+            "from": "e10",
+            "to": "f10",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    },
+    {
+      "point": "b10"
+    }
+  ]
+}

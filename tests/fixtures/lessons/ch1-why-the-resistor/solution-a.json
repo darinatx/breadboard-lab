@@ -1,0 +1,100 @@
+{
+  "kind": "solution",
+  "description": "Wire burns the LED; 470 Ω to c10 fixes it",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:3",
+          "-": "bottom-:3"
+        }
+      },
+      "R1": {
+        "id": "R1",
+        "defId": "resistor-470",
+        "label": "R1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:7",
+          "2": "a10"
+        }
+      },
+      "LED1": {
+        "id": "LED1",
+        "defId": "led-red",
+        "label": "LED1",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b10",
+          "cathode": "b12"
+        }
+      }
+    },
+    "wires": {
+      "W1": {
+        "id": "W1",
+        "from": "a12",
+        "to": "bottom-:9",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  },
+  "events": [
+    {
+      "remove": ["R1"]
+    },
+    {
+      "add": {
+        "wires": [
+          {
+            "id": "w1",
+            "from": "bottom+:7",
+            "to": "a10",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    },
+    {
+      "run": 1.5
+    },
+    {
+      "action": "stop"
+    },
+    {
+      "remove": ["w1"]
+    },
+    {
+      "add": {
+        "parts": [
+          {
+            "id": "p1",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "c10"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "replace": "LED1"
+    },
+    {
+      "run": 1
+    }
+  ]
+}

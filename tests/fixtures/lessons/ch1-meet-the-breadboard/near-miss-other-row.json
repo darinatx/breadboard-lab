@@ -1,0 +1,42 @@
+{
+  "kind": "near-miss",
+  "description": "The wire joins row 11, not row 10",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {},
+    "wires": {}
+  },
+  "events": [
+    {
+      "next": true
+    },
+    {
+      "point": "c10"
+    },
+    {
+      "point": "f10"
+    },
+    {
+      "point": "top+:5"
+    },
+    {
+      "add": {
+        "wires": [
+          {
+            "id": "w1",
+            "from": "c11",
+            "to": "f11",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    },
+    {
+      "point": "c10"
+    }
+  ]
+}

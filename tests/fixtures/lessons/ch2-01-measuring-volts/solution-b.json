@@ -1,0 +1,35 @@
+{
+  "kind": "solution",
+  "description": "Probes far along the rails",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      }
+    },
+    "wires": {}
+  },
+  "events": [
+    {
+      "meter": {
+        "mode": "V",
+        "red": "bottom+:40",
+        "black": "bottom-:22"
+      }
+    },
+    {
+      "run": 1
+    }
+  ]
+}

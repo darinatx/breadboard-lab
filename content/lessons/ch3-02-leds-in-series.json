@@ -1,0 +1,153 @@
+{
+  "id": "ch3-02-leds-in-series",
+  "chapter": 3,
+  "order": 2,
+  "title": "LEDs in series",
+  "intro": "LEDs can go in series too. Each one drops about 2 V, so two red LEDs take about 4 V of the battery's 9 V, leaving 5 V for the resistor.\n\nLight [LED1] and [LED2] in series, one after the other.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    },
+    "LED2": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "led-red",
+      "max": 2
+    },
+    {
+      "defId": "resistor-220",
+      "max": 1
+    },
+    {
+      "defId": "resistor-470",
+      "max": 1
+    },
+    {
+      "defId": "resistor-1000",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": true
+  },
+  "objectives": [
+    {
+      "id": "series",
+      "text": "[LED1] and [LED2] are in series",
+      "check": {
+        "kind": "connection",
+        "relation": "series",
+        "roles": ["LED1", "LED2"]
+      }
+    },
+    {
+      "id": "lit1",
+      "text": "[LED1] lights",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      }
+    },
+    {
+      "id": "lit2",
+      "text": "[LED2] lights",
+      "check": {
+        "kind": "part-state",
+        "role": "LED2",
+        "state": "lit",
+        "value": true
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "The current goes through the first LED, then the second. The first LED's short leg shares a strip with the second LED's long leg."
+    },
+    {
+      "text": "Both LEDs must point the same way: long legs towards the + rail."
+    },
+    {
+      "text": "470 Ω from the + rail to row 10, first LED from row 10 to row 12, second LED from row 12 to row 14, wire from row 14 to the − rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b10",
+              "cathode": "b12"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "led-red",
+            "label": "LED2",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "c12",
+              "cathode": "c14"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "a14",
+            "to": "bottom-:10",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["led-backwards", "one-strip"],
+  "recap": "Both LEDs carry the same current, **{{LED1.current}}**: in series there's only one path. Each drops about 2 V, **{{LED2.voltage}}** for the second one.\n\nAdd too many LEDs in series and the battery can't push current through them all."
+}

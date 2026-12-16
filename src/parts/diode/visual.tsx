@@ -1,0 +1,44 @@
+import { add, angleDeg, defineVisual, dist, fmt, mid, unit } from '../../render/visual.ts';
+import { Leg, LegEnd, PartRoot } from '../../render/visualKit.tsx';
+
+export default defineVisual({
+  kind: 'diode',
+  Body(p) {
+    const a = p.pins['anode'];
+    const k = p.pins['cathode'];
+    if (!a || !k) return <g />;
+    const c = mid(a, k);
+    const u = unit(a, k);
+    const half = Math.min(2.2, Math.max(dist(a, k) - 0.6, 1.2)) / 2;
+    return (
+      <PartRoot p={p}>
+        <Leg from={a} to={add(c, u, -half)} />
+        <Leg from={k} to={add(c, u, half)} />
+        <g
+          transform={`translate(${fmt(c.x)} ${fmt(c.y)}) rotate(${fmt(angleDeg(a, k))})`}
+          data-region="body"
+        >
+          <rect
+            class="part__body part__body--diode"
+            x={-half}
+            y={-0.34}
+            width={half * 2}
+            height={0.68}
+            rx={0.2}
+          />
+          {/* Cathode band (REQ-CMP-010). */}
+          <rect
+            class="part__band"
+            data-cathode-band="true"
+            x={half - 0.5}
+            y={-0.34}
+            width={0.22}
+            height={0.68}
+          />
+        </g>
+        <LegEnd at={a} pin="anode" grab />
+        <LegEnd at={k} pin="cathode" grab />
+      </PartRoot>
+    );
+  },
+});

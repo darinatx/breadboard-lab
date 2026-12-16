@@ -1,0 +1,114 @@
+{
+  "id": "ch1-02-jumper-wires",
+  "chapter": 1,
+  "order": 7,
+  "title": "Jumper wires",
+  "mode": "steps",
+  "intro": "Parts don't have to sit next to each other. A **jumper wire** joins two holes anywhere on the board: its two ends act like one strip you can stretch.\n\nThe battery [B1] is on the rails, and [LED1] sits on its own in rows 20 and 22. Connect them.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        },
+        "LED1": {
+          "id": "LED1",
+          "defId": "led-red",
+          "label": "LED1",
+          "rotation": 0,
+          "pinHoles": {
+            "anode": "c20",
+            "cathode": "c22"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1", "LED1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "LED1": {
+      "kind": "led",
+      "part": "LED1"
+    },
+    "R1": {
+      "kind": "resistor"
+    }
+  },
+  "bin": [
+    {
+      "defId": "resistor-470",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "lit",
+      "text": "Finish the loop: a resistor from the **+** rail into row **20**, and a wire from row **22** back to the **−** rail. Then press **Run**.",
+      "check": {
+        "kind": "part-state",
+        "role": "LED1",
+        "state": "lit",
+        "value": true
+      },
+      "marks": {
+        "roles": ["LED1"]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Current leaves the battery on the red **+ rail** and comes back on the blue **− rail**. [LED1] needs a path from one to the other."
+    },
+    {
+      "text": "The LED's long leg is in **row 20** and its short leg in **row 22**. The resistor can reach from the + rail into row 20."
+    },
+    {
+      "text": "Put the resistor from the + rail into row 20, then run a wire from row 22 to the − rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:15",
+              "2": "a20"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G2",
+            "from": "a22",
+            "to": "bottom-:17",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["one-strip"],
+  "recap": "A wire is just a strip you can bend: anything at one end is connected to the other. [R1] brought the + rail to row 20, and the wire took row 22 back to the − rail.\n\n[LED1] carries **{{LED1.current}}**."
+}

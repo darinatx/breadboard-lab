@@ -1,0 +1,206 @@
+{
+  "id": "ch4-03-either-button",
+  "chapter": 4,
+  "order": 3,
+  "title": "Either button (OR)",
+  "intro": "Wire two buttons in **parallel**, each able to close the gap on its own: the light comes on if [S1] **or** [S2] is pressed. This is the **OR** rule of logic.\n\nTo keep a button down, double-click it (or double-tap it); press it once more to let it go. Run, then try [S1], [S2], both, and neither.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {
+        "B1": {
+          "id": "B1",
+          "defId": "battery-9v",
+          "label": "B1",
+          "rotation": 0,
+          "pinHoles": {
+            "+": "bottom+:1",
+            "-": "bottom-:1"
+          }
+        }
+      },
+      "wires": {}
+    },
+    "locked": ["B1"]
+  },
+  "roles": {
+    "B1": {
+      "kind": "battery",
+      "part": "B1"
+    },
+    "S1": {
+      "kind": "pushbutton"
+    },
+    "S2": {
+      "kind": "pushbutton"
+    },
+    "R1": {
+      "kind": "resistor"
+    },
+    "LED1": {
+      "kind": "led"
+    }
+  },
+  "bin": [
+    {
+      "defId": "pushbutton-tactile",
+      "max": 2
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    },
+    {
+      "defId": "resistor-470",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": false
+  },
+  "objectives": [
+    {
+      "id": "or",
+      "text": "[LED1] lights if [S1] or [S2] is pressed",
+      "check": {
+        "kind": "conditional",
+        "inputs": [
+          {
+            "role": "S1",
+            "key": "pressed"
+          },
+          {
+            "role": "S2",
+            "key": "pressed"
+          }
+        ],
+        "cases": [
+          {
+            "values": [false, false],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": false
+            }
+          },
+          {
+            "values": [true, false],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": true
+            }
+          },
+          {
+            "values": [false, true],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": true
+            }
+          },
+          {
+            "values": [true, true],
+            "then": {
+              "kind": "part-state",
+              "role": "LED1",
+              "state": "lit",
+              "value": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Start from lesson 4.1. The second button needs to bridge the **same** gap as the first."
+    },
+    {
+      "text": "Use wires to join the second button's rows to the first button's rows: input row to input row, output row to output row."
+    },
+    {
+      "text": "Button one in rows 10 and 12, button two in rows 20 and 22. Wire row 10 to row 20 and row 12 to row 22; the LED goes from row 12 to row 14.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "resistor-470",
+            "label": "p1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "pushbutton-tactile",
+            "label": "p2",
+            "rotation": 0,
+            "pinHoles": {
+              "1a": "e10",
+              "1b": "f10",
+              "2a": "e12",
+              "2b": "f12"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "pushbutton-tactile",
+            "label": "p3",
+            "rotation": 0,
+            "pinHoles": {
+              "1a": "e20",
+              "1b": "f20",
+              "2a": "e22",
+              "2b": "f22"
+            }
+          },
+          {
+            "id": "G6",
+            "defId": "led-red",
+            "label": "p4",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "c12",
+              "cathode": "c14"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "b10",
+            "to": "b20",
+            "color": "black",
+            "bendPoints": []
+          },
+          {
+            "id": "G5",
+            "from": "d12",
+            "to": "d22",
+            "color": "black",
+            "bendPoints": []
+          },
+          {
+            "id": "G7",
+            "from": "a14",
+            "to": "bottom-:10",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["not-across-channel", "led-backwards"],
+  "recap": "Either button gives the current a path, so either one lights [LED1]. Pressing both just gives it two paths.\n\nOR: on if any input is on."
+}

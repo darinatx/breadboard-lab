@@ -1,0 +1,61 @@
+{
+  "kind": "near-miss",
+  "description": "Only one LED in the loop",
+  "doc": {
+    "schemaVersion": 1,
+    "board": {
+      "splitRails": false
+    },
+    "parts": {
+      "B1": {
+        "id": "B1",
+        "defId": "battery-9v",
+        "label": "B1",
+        "rotation": 0,
+        "pinHoles": {
+          "+": "bottom+:1",
+          "-": "bottom-:1"
+        }
+      },
+      "p1": {
+        "id": "p1",
+        "defId": "resistor-470",
+        "label": "p1",
+        "rotation": 0,
+        "pinHoles": {
+          "1": "bottom+:7",
+          "2": "a10"
+        }
+      },
+      "p2": {
+        "id": "p2",
+        "defId": "led-red",
+        "label": "p2",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "b10",
+          "cathode": "b12"
+        }
+      },
+      "p3": {
+        "id": "p3",
+        "defId": "led-red",
+        "label": "p3",
+        "rotation": 0,
+        "pinHoles": {
+          "anode": "c20",
+          "cathode": "c22"
+        }
+      }
+    },
+    "wires": {
+      "w1": {
+        "id": "w1",
+        "from": "a12",
+        "to": "bottom-:9",
+        "color": "black",
+        "bendPoints": []
+      }
+    }
+  }
+}

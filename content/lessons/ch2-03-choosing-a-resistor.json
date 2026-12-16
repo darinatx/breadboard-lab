@@ -1,0 +1,137 @@
+{
+  "id": "ch2-03-choosing-a-resistor",
+  "chapter": 2,
+  "order": 3,
+  "title": "Choosing a resistor",
+  "intro": "The resistor decides how much current flows. Bigger resistance, less current: **current = voltage ÷ resistance**.\n\nAn LED on 9 V drops about 2 V, so the resistor sees about 7 V. Pick a resistor that lets **5 to 10 mA** through [LED1]: bright enough, and easy on the battery.",
+  "start": {
+    "doc": {
+      "schemaVersion": 1,
+      "board": {
+        "splitRails": false
+      },
+      "parts": {},
+      "wires": {}
+    },
+    "locked": []
+  },
+  "roles": {
+    "LED1": {
+      "kind": "led"
+    },
+    "R1": {
+      "kind": "resistor"
+    }
+  },
+  "bin": [
+    {
+      "defId": "battery-9v",
+      "max": 1
+    },
+    {
+      "defId": "led-red",
+      "max": 1
+    },
+    {
+      "defId": "resistor-220",
+      "max": 1
+    },
+    {
+      "defId": "resistor-470",
+      "max": 1
+    },
+    {
+      "defId": "resistor-680",
+      "max": 1
+    },
+    {
+      "defId": "resistor-820",
+      "max": 1
+    },
+    {
+      "defId": "resistor-1000",
+      "max": 1
+    },
+    {
+      "defId": "resistor-1500",
+      "max": 1
+    },
+    {
+      "defId": "resistor-2200",
+      "max": 1
+    }
+  ],
+  "tools": {
+    "wire": true,
+    "meter": true
+  },
+  "objectives": [
+    {
+      "id": "range",
+      "text": "Get [LED1] to between 5 and 10 mA",
+      "check": {
+        "kind": "range",
+        "quantity": "current",
+        "role": "LED1",
+        "min": 0.005,
+        "max": 0.01
+      }
+    }
+  ],
+  "hints": [
+    {
+      "text": "Build the usual loop first, then try different resistors. Selecting a part shows its current."
+    },
+    {
+      "text": "7 V ÷ 1000 Ω = 7 mA. Which other values land between 5 and 10 mA?"
+    },
+    {
+      "text": "Use the **1 kΩ** resistor: battery on the rails, 1 kΩ from the + rail to row 10, LED from row 10 to row 12, wire to the − rail.",
+      "ghost": {
+        "parts": [
+          {
+            "id": "G1",
+            "defId": "battery-9v",
+            "label": "B1",
+            "rotation": 0,
+            "pinHoles": {
+              "+": "bottom+:1",
+              "-": "bottom-:1"
+            }
+          },
+          {
+            "id": "G2",
+            "defId": "resistor-1000",
+            "label": "R1",
+            "rotation": 0,
+            "pinHoles": {
+              "1": "bottom+:7",
+              "2": "a10"
+            }
+          },
+          {
+            "id": "G3",
+            "defId": "led-red",
+            "label": "LED1",
+            "rotation": 0,
+            "pinHoles": {
+              "anode": "b10",
+              "cathode": "b12"
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "G4",
+            "from": "a12",
+            "to": "bottom-:9",
+            "color": "black",
+            "bendPoints": []
+          }
+        ]
+      }
+    }
+  ],
+  "detectors": ["led-backwards", "one-strip"],
+  "recap": "With [R1] at **{{R1.resistance}}**, about 7 V across it gives **{{LED1.current}}**. That's **Ohm's law**: current = voltage ÷ resistance.\n\n820 Ω and 1 kΩ both work. 680 Ω lets just over 10 mA through; 470 Ω is far too much, and 1.5 kΩ too little."
+}
