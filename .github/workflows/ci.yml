@@ -1,0 +1,52 @@
+# Runs the same gates as every phase review: check, unit tests, trace, and the E2E specs in
+# both the desktop and mobile-touch projects (CLAUDE.md, ADR-008).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check (lint, format, UI tokens, types)
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Requirement trace
+        run: npm run trace
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E (desktop and mobile-touch)
+        run: npx playwright test
+
+      - name: Keep E2E results when they fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
