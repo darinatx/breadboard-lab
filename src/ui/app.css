@@ -1585,9 +1585,15 @@ button {
   }
   .bar {
     gap: var(--space-1);
+    padding-left: max(var(--space-2), env(safe-area-inset-left));
+    padding-right: max(var(--space-2), env(safe-area-inset-right));
   }
   .bar .bar__group + .bar__group {
     padding-left: var(--space-1);
+  }
+  /* Room to spare: Linux fonts run a little wider than the Mac's. */
+  .bar .bar__actions {
+    gap: var(--space-1);
   }
 }
 .meter__hint {
