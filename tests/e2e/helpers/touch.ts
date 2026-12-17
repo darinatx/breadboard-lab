@@ -50,6 +50,10 @@ export class Touch {
         { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, id: 1 },
       ]);
     }
+    // Hold still at the drop point before lifting, as a finger does. Lifting mid-move makes
+    // Chromium on Linux start a fling, and the next tap only stops the fling: no click.
+    await new Promise((r) => setTimeout(r, 120));
+    await this.move([{ ...to, id: 1 }]);
     await this.end();
   }
 }
