@@ -89,6 +89,10 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
           case 'tapItem':
             tapItem(fx.target, fx.double, fx.p);
             break;
+          case 'toggleItem':
+            if (fx.target.kind !== 'probe')
+              store.editor.toggleSelected({ kind: fx.target.kind, id: fx.target.id });
+            break;
           case 'tapBoard':
             tapBoard(boardPoint(fx.p));
             break;
@@ -137,6 +141,11 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
       const tool = store.editor.tool.value;
       if (tool.kind === 'placing') store.editor.placeAt(p);
       else if (tool.kind === 'wiring') store.editor.wireTap(p);
+      else if (tool.kind === 'pasting') {
+        // A click drops the paste where its ghost is (REQ-INT-023).
+        store.editor.hoverAt(p);
+        store.editor.placePaste();
+      } else if (tool.kind === 'selecting') return;
       else store.editor.select(null);
     };
     /** Pushbuttons are held; slide switches flip on press (REQ-INS-004). */
@@ -167,7 +176,10 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
           draggable: (t) => {
             if (t.kind !== 'wire' || t.region !== 'line') return true;
             const sel = store.editor.selection.value;
-            return sel?.kind === 'wire' && sel.id === t.id;
+            return (
+              (sel?.kind === 'wire' && sel.id === t.id) ||
+              !!store.editor.group.value?.wires.has(t.id)
+            );
           },
         }),
       );
@@ -199,6 +211,7 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
         y: p.y,
         t: e.timeStamp,
         buttons: e.buttons,
+        mod: e.shiftKey || e.metaKey || e.ctrlKey,
       });
     };
     const onDown = pointer('down');

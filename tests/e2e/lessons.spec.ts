@@ -228,7 +228,7 @@ const headerOverflow = (page: Page) =>
     return bar.scrollWidth - bar.clientWidth;
   });
 
-for (const width of [600, 825, 1000]) {
+for (const width of [600, 825, 1000, 1280]) {
   test(`REQ-UI-010, REQ-LES-020: at ${width} px the tool buttons a lesson names keep their labels`, async ({
     page,
   }) => {
@@ -236,10 +236,10 @@ for (const width of [600, 825, 1000]) {
     await page.goto('/');
     await press(page, page.getByTestId('lesson-ch1-meet-the-breadboard'));
     await press(page, page.getByTestId('lesson-intro').getByRole('button', { name: 'Start' }));
-    for (const screen of ['lesson', 'free build']) {
-      if (screen === 'free build') {
+    for (const screen of ['lesson', 'sandbox']) {
+      if (screen === 'sandbox') {
         await press(page, page.getByTestId('back-to-lessons'));
-        await press(page, page.getByTestId('free-build'));
+        await press(page, page.getByTestId('sandbox'));
       }
       const labels = await toolLabels(page);
       expect(
@@ -375,7 +375,7 @@ test('REQ-LES-025: no lesson starts with one part drawn over another', async ({ 
   for (const id of ids) {
     await press(page, page.getByTestId(id));
     await press(page, page.getByTestId('lesson-intro').getByRole('button', { name: 'Start' }));
-    await expect(page.getByTestId('bar-title')).not.toHaveText('Free build');
+    await expect(page.getByTestId('circuit-menu')).toHaveCount(0);
     await expect(page.locator('svg.board')).toBeVisible();
     const found = await page.evaluate(() => {
       // Each part's drawn body (dome, case, band), not its legs, in screen pixels.
@@ -543,7 +543,9 @@ test('REQ-LES-021: the meter card never covers a marked hole', async ({ page }) 
   }
 });
 
-test('REQ-LES-010: locked parts stay put, and Free build has every part', async ({ page }) => {
+test('REQ-LES-010, REQ-SBX-001: locked parts stay put, and the Sandbox has every part', async ({
+  page,
+}) => {
   await page.addInitScript(() => localStorage.setItem('bbl.lessons.unlockAll', '1'));
   await page.goto('/');
   await press(page, page.getByTestId('lesson-ch1-01-first-light'));
@@ -559,7 +561,7 @@ test('REQ-LES-010: locked parts stay put, and Free build has every part', async 
   await expect(page.getByText("Part of the lesson, can't be moved")).toBeVisible();
   await expect(page.locator('[data-part-id="R1"]')).toHaveCount(1);
   await press(page, page.getByTestId('back-to-lessons'));
-  await press(page, page.getByTestId('free-build'));
-  await expect(page.getByTestId('bar-title')).toHaveText('Free build');
+  await press(page, page.getByTestId('sandbox'));
+  await expect(page.getByTestId('bar-title')).toHaveText('Circuit 1');
   await expect(page.locator('[data-testid="wire-mode"]:visible')).toHaveCount(1);
 });

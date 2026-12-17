@@ -1,4 +1,4 @@
-/** Lesson list: chapters, lessons with stars and locks, and Free build (REQ-LES-009). */
+/** Lesson list: chapters, lessons with stars and locks, and the Sandbox (REQ-LES-009, REQ-SBX-001). */
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { AppStore } from '../../store/appStore.ts';
 import { Icon } from '../kit/icons.tsx';
@@ -29,11 +29,11 @@ export function LessonList(props: { store: AppStore }) {
           <button
             type="button"
             class="button"
-            data-testid="free-build"
-            onClick={() => s.openFreeBuild()}
+            data-testid="sandbox"
+            onClick={() => s.openSandbox()}
           >
             <Icon name="plus" />
-            <span class="button__text">Free build</span>
+            <span class="button__text">Sandbox</span>
           </button>
           <PanelButton store={store} name="settings">
             <Icon name="settings" />

@@ -104,6 +104,17 @@ export function FailureCard(props: { store: AppStore; phone: boolean }) {
             {meter ? 'Replace fuse' : 'Replace'}
           </button>
         )}
+        {/* Two or more damaged parts: replace them all in one go (REQ-SBX-003). */}
+        {store.damagedParts.value.length >= 2 && (
+          <button
+            type="button"
+            class="button"
+            data-testid="failure-repair-all"
+            onClick={() => store.repairAll()}
+          >
+            Repair all
+          </button>
+        )}
         <button type="button" class="button" onClick={() => store.sim.dismissFailure()}>
           Close
         </button>

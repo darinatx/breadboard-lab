@@ -17,7 +17,8 @@
     "e2e": "playwright test",
     "trace": "node scripts/trace.ts",
     "sim:demo": "vite-node scripts/sim-demo.ts",
-    "lessons:schema": "node scripts/lesson-schema.ts && prettier --write src/lessons/lesson.schema.json"
+    "lessons:schema": "node scripts/lesson-schema.ts && prettier --write src/lessons/lesson.schema.json",
+    "variant-codes": "vite-node scripts/variant-codes.ts && prettier --write src/save/variantCodes.json"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",

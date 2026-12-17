@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   allHoleKeys,
   formatHoleKey,
+  HOLE_COUNT,
+  holeAtIndex,
+  holeIndex,
   parseHoleKey,
   railHoleKeys,
   terminalHoleKeys,
@@ -52,5 +55,33 @@ describe('hole keys', () => {
     const r = parseHoleKey(key);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toEqual({ code: 'invalid-hole-key', key });
+  });
+});
+
+describe('hole numbers (Phase 6 design §2)', () => {
+  it('REQ-SAVE-008: strip holes are 0…629 row by row, rails 630…829, and round-trip', () => {
+    expect(HOLE_COUNT).toBe(830);
+    expect(holeIndex('a1')).toBe(0);
+    expect(holeIndex('j1')).toBe(9);
+    expect(holeIndex('a2')).toBe(10);
+    expect(holeIndex('j63')).toBe(629);
+    expect(holeIndex('top+:1')).toBe(630);
+    expect(holeIndex('bottom-:50')).toBe(829);
+    const seen = new Set<number>();
+    for (const k of allHoleKeys()) {
+      const i = holeIndex(k);
+      expect(i).not.toBeNull();
+      seen.add(i as number);
+      expect(holeAtIndex(i as number)).toBe(k);
+    }
+    expect(seen.size).toBe(830);
+  });
+
+  it('REQ-SAVE-008: invalid keys and indexes give null', () => {
+    expect(holeIndex('k1')).toBeNull();
+    expect(holeIndex('a64')).toBeNull();
+    expect(holeAtIndex(-1)).toBeNull();
+    expect(holeAtIndex(830)).toBeNull();
+    expect(holeAtIndex(1.5)).toBeNull();
   });
 });

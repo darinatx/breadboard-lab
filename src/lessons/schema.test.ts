@@ -2,7 +2,18 @@ import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { lessonJsonSchema, lessonSchema, objectiveSchema } from './schema.ts';
-import { arr, lit, num, obj, opt, ref, str, union, validate, type Schema } from './schemaKit.ts';
+import {
+  arr,
+  lit,
+  num,
+  obj,
+  opt,
+  ref,
+  str,
+  union,
+  validate,
+  type Schema,
+} from '../core/schemaKit.ts';
 
 const issues = <T>(s: Schema<T>, v: unknown) => {
   const r = validate(s, v);

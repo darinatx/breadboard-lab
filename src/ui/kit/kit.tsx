@@ -293,3 +293,55 @@ export function SettingActionRow(props: {
     </div>
   );
 }
+
+/** Labelled one-line text field (Phase 6; guidelines Text field). Read-only fields select all. */
+export function TextField(props: {
+  label: string;
+  value: string;
+  onInput?: ((v: string) => void) | undefined;
+  readOnly?: boolean | undefined;
+  hint?: string | undefined;
+  error?: string | undefined;
+  maxLength?: number | undefined;
+  testId?: string | undefined;
+  onEnter?: (() => void) | undefined;
+}) {
+  const id = `field-${slug(props.label)}`;
+  const note = props.error ?? props.hint;
+  return (
+    <div class="text-field">
+      <label class="text-field__label" for={id}>
+        {props.label}
+      </label>
+      <input
+        id={id}
+        class="text-field__input"
+        type="text"
+        value={props.value}
+        readOnly={props.readOnly}
+        spellcheck={false}
+        autocomplete="off"
+        {...(props.maxLength ? { maxLength: props.maxLength } : {})}
+        {...(props.testId ? { 'data-testid': props.testId } : {})}
+        {...(note ? { 'aria-describedby': `${id}-note` } : {})}
+        {...(props.error ? { 'aria-invalid': true } : {})}
+        onFocus={(e) => props.readOnly && (e.currentTarget as HTMLInputElement).select()}
+        onInput={(e) => props.onInput?.((e.currentTarget as HTMLInputElement).value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && props.onEnter) {
+            e.preventDefault();
+            props.onEnter();
+          }
+        }}
+      />
+      {note && (
+        <span
+          id={`${id}-note`}
+          class={`text-field__note${props.error ? ' status-text--warn' : ''}`}
+        >
+          {note}
+        </span>
+      )}
+    </div>
+  );
+}

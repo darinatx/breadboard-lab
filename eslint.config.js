@@ -55,6 +55,7 @@ export default tseslint.config(
       'src/sim/**',
       'src/mcu/**',
       'src/lessons/**',
+      'src/save/**',
     ],
     rules: restrict(UI_LAYERS, PREACT, PART_VISUAL, SPECIFIC_PART),
   },

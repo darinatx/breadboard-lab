@@ -22,6 +22,17 @@ const PATHS = {
   ghost: 'M5 17V9a5 5 0 0 1 10 0v8l-2-1.5-1.5 1.5-1.5-1.5L8.5 17 7 15.5zM8 9v0M12 9v0',
   back: 'M12 4l-6 6 6 6',
   info: 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM10 9v5M10 6v0',
+  select:
+    'M3.5 3.5h3M9 3.5h2M13.5 3.5h3v3M16.5 9v2M3.5 6.5v0M3.5 9v2M3.5 13.5v3h3M9 16.5h2M10 10l6.5 2.2-2.8 1.1 2.3 2.3-1.1 1.1-2.3-2.3-1.1 2.8z',
+  bolt: 'M11 2.5L4.5 11h5L8.5 17.5 15.5 9h-5z',
+  paste: 'M7 4.5H5v13h10v-13h-2M7.5 3h5v3h-5zM7.5 10h5M7.5 13h5',
+  chevron: 'M6 8l4 4 4-4',
+  more: 'M5 10v0M10 10v0M15 10v0',
+  folder: 'M2.5 5.5h5l2 2h8v9h-15z',
+  copy: 'M7.5 7.5h9v9h-9zM12.5 4.5v-1h-9v9h1',
+  cut: 'M6 12.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM14 12.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM7.4 13L14.5 3M12.6 13L5.5 3',
+  duplicate: 'M3.5 3.5h9v9h-9zM7.5 16.5h9v-9M8 5.5v5M5.5 8h5',
+  trash: 'M3.5 5.5h13M8 5.5v-2h4v2M5.5 5.5l1 11h7l1-11M8.5 8.5v5M11.5 8.5v5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

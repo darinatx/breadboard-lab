@@ -8,7 +8,7 @@
 Not started · Spec in review · Design in review · In progress · In exit review · Complete
 
 ## Current position
-**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); **Phase 5b — Tidy boards: Complete** (approved 2026-12-16; [requirements](phase-5b-layout/requirements.md), [design](phase-5b-layout/design.md), [tasks](phase-5b-layout/tasks.md), [ADR-014](decisions/ADR-014-board-layering-and-wire-routing.md)). Next: **Phase 6 — Sandbox**, not started.
+**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); **Phase 5b — Tidy boards: Complete** (approved 2026-12-16; [requirements](phase-5b-layout/requirements.md), [design](phase-5b-layout/design.md), [tasks](phase-5b-layout/tasks.md), [ADR-014](decisions/ADR-014-board-layering-and-wire-routing.md)). **Phase 6 — Sandbox: Complete** (approved 2026-12-16; [requirements](phase-6-sandbox/requirements.md), [design](phase-6-sandbox/design.md), [tasks](phase-6-sandbox/tasks.md), [ADR-015](decisions/ADR-015-save-and-link-formats.md)).
 
 ## Summary
 
@@ -22,7 +22,7 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 | 4b | Interface clean-up | Every screen follows one set of UI rules, on desktop and phone. | Complete | REQ-UI | 4 | [phase-4b-ui](phase-4b-ui/) |
 | 5 | Lesson framework + Ch. 1–4 | Guided lessons checked by simulation. | Complete | REQ-LES | 3, 4, 4b | [phase-5-lessons](phase-5-lessons/) |
 | 5b | Tidy boards: overlap and wires | Nothing on the board hides anything else, and wires stay neat. | Complete | REQ-LAY | 5 | [phase-5b-layout](phase-5b-layout/) |
-| 6 | Sandbox | Free building with saves and sharing. | Not started | REQ-SBX, REQ-SAVE | 3, 4, 5b | — |
+| 6 | Sandbox | Free building with saves and sharing. | Complete | REQ-SBX, REQ-SAVE, REQ-INT | 3, 4, 5b | [phase-6-sandbox](phase-6-sandbox/) |
 | 7a | Transient analysis, passives & sensors + Ch. 5–8 | Time-domain behavior with capacitors, sensors and the oscilloscope. | Not started | REQ-SIM (transient), REQ-CMP, REQ-INS (scope), REQ-FAIL, REQ-LES | 5, 6 | — |
 | 7b | Active components & ICs + Ch. 9–11 | Transistors, 555, logic and output devices. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7a | — |
 | 7c | Logic ICs + Ch. 12 | Gates, selectors, memory, counting and displays as real chips. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7b | — |
@@ -132,7 +132,7 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 
 ### Phase 6 — Sandbox
 - **Goal:** Free building that's easy to keep and share.
-- **Scope:** Sandbox mode with all unlocked parts; named saves (localStorage); JSON export/import; URL sharing for small circuits; versioned save format and migrations; multi-select (including touch lasso/tap-to-add); copy/paste; repair all; damage toggle exposed in sandbox. The save format records which board each part, leg and wire end sits on (always board 1 for now), so multiple boards can be added later without breaking saves or needing a migration.
+- **Scope:** Sandbox mode with all parts; named saves (localStorage); JSON export/import; URL sharing for small circuits; versioned save format and migrations; multi-select (including touch lasso/tap-to-add); copy/paste; repair all; damage toggle exposed in sandbox. The save format records which board each part, leg and wire end sits on (always board 1 for now), so multiple boards can be added later without breaking saves or needing a migration.
 - **Entry criteria:** Phase 5b Complete.
 - **Exit criteria:** Property-based test: save → load round-trips any generated circuit exactly; URL share round-trips; import rejects malformed files without crashing.
 - **Areas:** REQ-SBX, REQ-SAVE · **Depends on:** 3, 4, 5b
@@ -225,6 +225,7 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 | **Logic set J — Breadboard computer** | Product owner (logic roadmap) | Small SRAM (e.g. 62256) and EEPROM (e.g. 28C16) chips; with sets B, C, D and F, lets players build a simple 8-bit computer. Needs 24–28-pin chips, several boards and faster digital simulation (see next row). |
 | **Fast digital simulation** | Logic roadmap | Large logic builds (sets C, D, J) may be too slow if every chip is solved at analog level, especially on phones. Needs an ADR on mixed simulation (event-driven digital core whose pins stay real electrical parts) before those sets are scheduled. |
 | **Logic tools** | Logic roadmap | Logic probe (high / low / pulsing), clock / pulse generator, multi-channel logic analyzer, and a debounced-button option to teach switch bounce. Some may be pulled into Phase 7c if its lessons need them. |
+| Group rotate/flip, system-clipboard copy, "Open in Sandbox" from a lesson | Phase 6 requirements (open questions 5, 7, 9) | Small additions on top of Phase 6 multi-select, clipboard and saves. |
 | **Multiple breadboards and board sizes** | Product owner | Add a second or third board; half-size and mini boards; snap boards side by side; wires between boards; link power rails across boards; pan a larger workspace on a phone. Electrically simple (more board nets); the work is the interface and saves. Schedule before logic set J, or earlier if the Phase 8 capstone needs it. Relies on the board-aware save format from Phase 6. |
 
 ## Changelog
@@ -277,3 +278,11 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 | 2026-12-16 | Phase 5b scope: a part's one-sided body (LED dome) can be bent anywhere its legs reach with a handle, replacing a two-way side switch. | Product owner, Phase 5b exit demo | Approved 2026-12-16 |
 | 2026-12-16 | Phase 5b → *Complete*: exit review approved (check, 1223 unit, 202 E2E, trace 160/160). | Phase 5b exit review | Product owner, 2026-12-16 |
 | 2026-12-16 | CI added: a GitHub Actions workflow (`.github/workflows/ci.yml`) runs `npm run check`, unit tests, the trace and the E2E specs (desktop and mobile-touch) on every pull request and push to `main`. The specs already treated CI as a gate (lesson schema, perf skips), but no phase had set it up. | Product owner, after PR #1 opened with no checks | Approved 2026-12-16 |
+| 2026-12-16 | Phase 6 → *Spec in review*: requirements drafted (REQ-SBX-001…003, REQ-INT-021…023, REQ-SAVE-001…009). Scope unchanged; open question 1 proposes fixing "all unlocked parts" to "all parts" to match product §4.1. | Phase 6 start | — |
+| 2026-12-16 | Phase 6 requirements: share links use a compact encoding so about 100 parts and 100 routed wires fit in 2,000 characters (REQ-SAVE-008, 009). Within the roadmap's "URL sharing for small circuits"; no scope change. | Product owner | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6 requirements approved (open questions 1–9 as proposed). Scope wording: "all unlocked parts" → "all parts" (product §4.1). Rotate/flip a multi-selection, system-clipboard copy and "Open in Sandbox" from a lesson go to the backlog. Phase 6 → *Design in review*. | Phase 6 requirements approval | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6 requirements: share links store every wire's bends (rounded to 1/16 hole) rather than re-routing on opening; target 100 parts and 100 wires with up to one bend each (REQ-SAVE-008, 009). No scope change. | Design found re-routing can't reproduce a route | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6 design and ADR-015 (save file and share link formats) drafted; UI guidelines gain proposed Text field, Toast, Selection bar and Selection area, and a damage-toggle exception. Design open questions 1–4 would reword REQ-SBX-002, REQ-INT-021 and 023. | Phase 6 requirements approved | — |
+| 2026-12-16 | Phase 6 design and ADR-015 approved (open questions 1–5 as proposed); UI guideline additions approved. Phase 6 → *In progress*. | Phase 6 design review | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6 → *Exit review*: T1–T14 and T16 done (check, 1326 unit, 228 E2E, trace 175/175). At the review the group's card and phone row became a floating Selection toolbar (REQ-INT-022 reworded). No scope change. | Phase 6 tasks done; product owner at the demo | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6 → *Complete*. | Exit review and demo | Approved 2026-12-16 |

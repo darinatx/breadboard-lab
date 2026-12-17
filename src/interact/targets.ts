@@ -1,7 +1,7 @@
 /** Resolves what a pointer is over (Phase 3 design §9.1). DOM-reading but store-free. */
 import type { HoleKey } from '../board/keys.ts';
 import type { DragTarget } from '../store/editor.ts';
-import type { ItemTarget, Target, ToolKind } from './gestures.ts';
+import type { AreaTarget, ItemTarget, Target, ToolKind } from './gestures.ts';
 
 /** Target from the element under the pointer and the nearest hole. */
 export function resolveTarget(el: Element | null, hole: HoleKey | null, tool: ToolKind): Target {
@@ -39,8 +39,14 @@ export function resolveTarget(el: Element | null, hole: HoleKey | null, tool: To
 }
 
 /** The editor's drag target for a pressed item. */
-export function dragTargetOf(t: ItemTarget | { kind: 'new-wire'; from: HoleKey }): DragTarget {
+export function dragTargetOf(
+  t: ItemTarget | { kind: 'new-wire'; from: HoleKey } | AreaTarget | { kind: 'paste' },
+): DragTarget {
   switch (t.kind) {
+    case 'area':
+      return { kind: 'area', shape: t.shape, add: t.add };
+    case 'paste':
+      return { kind: 'paste' };
     case 'new-wire':
       return { kind: 'new-wire', from: t.from };
     case 'probe':

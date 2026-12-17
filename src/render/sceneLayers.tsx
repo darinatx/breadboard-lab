@@ -98,6 +98,8 @@ export function WireShape(props: {
   bends: readonly Point[];
   color: WireColor;
   selected?: boolean;
+  /** End and bend handles; off for a wire that is one of several selected (REQ-INT-021). */
+  handles?: boolean;
   ghost?: 'ok' | 'bad';
 }) {
   const d = pathOf(props.from, props.bends, props.to);
@@ -112,7 +114,7 @@ export function WireShape(props: {
       <path class="wire__line" d={d} stroke={WIRE_HEX[props.color]} />
       <circle class="wire__end" cx={fmt(props.from.x)} cy={fmt(props.from.y)} r={0.2} />
       <circle class="wire__end" cx={fmt(props.to.x)} cy={fmt(props.to.y)} r={0.2} />
-      {props.selected && !props.ghost && (
+      {props.selected && (props.handles ?? true) && !props.ghost && (
         <>
           <BoardHandle at={props.from} region="end:from" r={0.45} hitR={hit} />
           <BoardHandle at={props.to} region="end:to" r={0.45} hitR={hit} />
@@ -131,6 +133,24 @@ export interface Focus {
   faded: ReadonlySet<string>;
 }
 const NO_FOCUS: Focus = { item: null, faded: new Set() };
+
+/** Items drawn as the drag ghost instead of in place: one part, one wire, or a group. */
+export function draggedIds(store: AppStore): ReadonlySet<string> {
+  const d = store.editor.drag.value;
+  const g = d?.ghost;
+  if (g?.kind === 'part' && g.partId) return new Set([g.partId]);
+  if (g?.kind === 'wire' && g.wireId) return new Set([g.wireId]);
+  if (g?.kind === 'items' && d?.target.kind === 'group')
+    return new Set([...g.parts.map((p) => p.id), ...g.wires.map((w) => w.id)]);
+  return new Set();
+}
+
+/** Whether a wire is selected, and whether it gets handles (only when it's the one item). */
+function wireSelection(store: AppStore, id: string) {
+  const sel = store.editor.selection.value;
+  const one = sel?.kind === 'wire' && sel.id === id;
+  return { selected: one || store.editor.selectedSet.value.wires.has(id), handles: one };
+}
 
 /** A board-colored band under the upper wire where it crosses another (REQ-LAY-009). */
 function CrossingOutlines(props: { at: readonly Crossing[] }) {
@@ -154,13 +174,11 @@ export function WiresLayer(props: { store: AppStore; doc: CircuitDocument; focus
   const { store, doc } = props;
   const focus = props.focus ?? NO_FOCUS;
   const crossings = useMemo(() => crossingsOf(doc), [doc]);
-  const sel = store.editor.selection.value;
-  const dragging = store.editor.drag.value?.ghost;
-  const hidden = dragging?.kind === 'wire' ? dragging.wireId : null;
+  const hidden = draggedIds(store);
   return (
     <g class="wires">
       {Object.values(doc.wires).map((w: Wire) => {
-        if (w.id === hidden) return null;
+        if (hidden.has(w.id)) return null;
         if (focus.item?.kind === 'wire' && focus.item.id === w.id) return null;
         const from = holePoint(w.from);
         const to = holePoint(w.to);
@@ -174,7 +192,7 @@ export function WiresLayer(props: { store: AppStore; doc: CircuitDocument; focus
               to={to}
               bends={w.bendPoints}
               color={w.color}
-              selected={sel?.kind === 'wire' && sel.id === w.id}
+              {...wireSelection(store, w.id)}
               hitR={handleHitR(store)}
             />
           </g>
@@ -210,16 +228,15 @@ export function endsOf(doc: CircuitDocument): End[] {
 /** The ends layer: never hit-tested; the visuals' own end regions stay for that (ADR-014). */
 export function EndsLayer(props: { store: AppStore; doc: CircuitDocument }) {
   const { store, doc } = props;
-  const sel = store.editor.selection.value;
-  const g = store.editor.drag.value?.ghost;
-  const hidden = g?.kind === 'part' ? g.partId : g?.kind === 'wire' ? g.wireId : null;
+  const set = store.editor.selectedSet.value;
+  const hidden = draggedIds(store);
   return (
     <g class="ends" aria-hidden="true">
       {endsOf(doc).map((e, i) =>
-        e.id === hidden ? null : (
+        hidden.has(e.id) ? null : (
           <circle
             key={i}
-            class={`end end--${e.kind}${sel?.id === e.id ? ' end--selected' : ''}`}
+            class={`end end--${e.kind}${(e.kind === 'leg' ? set.parts : set.wires).has(e.id) ? ' end--selected' : ''}`}
             cx={fmt(e.at.x)}
             cy={fmt(e.at.y)}
             r={e.kind === 'leg' ? 0.22 : 0.2}
@@ -272,13 +289,12 @@ export function PartShape(props: {
 export function PartsLayer(props: { store: AppStore; doc: CircuitDocument; focus?: Focus }) {
   const { store, doc } = props;
   const focus = props.focus ?? NO_FOCUS;
-  const sel = store.editor.selection.value;
-  const g = store.editor.drag.value?.ghost;
-  const hidden = g?.kind === 'part' ? g.partId : null;
+  const set = store.editor.selectedSet.value;
+  const hidden = draggedIds(store);
   return (
     <g class="parts">
       {Object.values(doc.parts).map((part) => {
-        if (part.id === hidden) return null;
+        if (hidden.has(part.id)) return null;
         if (focus.item?.kind === 'part' && focus.item.id === part.id) return null;
         const entry = store.catalog.variant(part.defId);
         if (!entry.ok) return null;
@@ -290,7 +306,7 @@ export function PartsLayer(props: { store: AppStore; doc: CircuitDocument; focus
               entry={entry.value}
               pins={pinPoints(part)}
               body={part.body}
-              appearance={sel?.kind === 'part' && sel.id === part.id ? 'selected' : 'normal'}
+              appearance={set.parts.has(part.id) ? 'selected' : 'normal'}
             />
           </g>
         );
@@ -306,8 +322,7 @@ export function FocusLayer(props: { store: AppStore; doc: CircuitDocument; focus
   const item = focus.item;
   const sel = store.editor.selection.value;
   const g = store.editor.drag.value?.ghost;
-  const hidden = g?.kind === 'part' ? g.partId : g?.kind === 'wire' ? g.wireId : null;
-  if (!item || item.id === hidden) return null;
+  if (!item || draggedIds(store).has(item.id)) return null;
   if (item.kind === 'wire') {
     const w = doc.wires[item.id];
     const from = w ? holePoint(w.from) : null;
@@ -321,7 +336,7 @@ export function FocusLayer(props: { store: AppStore; doc: CircuitDocument; focus
           to={to}
           bends={w.bendPoints}
           color={w.color}
-          selected={sel?.kind === 'wire' && sel.id === w.id}
+          {...wireSelection(store, w.id)}
           hitR={handleHitR(store)}
         />
       </g>
@@ -364,7 +379,7 @@ export function FocusLayer(props: { store: AppStore; doc: CircuitDocument; focus
         entry={entry.value}
         pins={pinPoints(part)}
         body={part.body}
-        appearance={sel?.kind === 'part' && sel.id === part.id ? 'selected' : 'normal'}
+        appearance={store.editor.selectedSet.value.parts.has(part.id) ? 'selected' : 'normal'}
       />
       {grip && (
         <g data-dome-of={part.id} class="dome-handle">
@@ -430,7 +445,60 @@ export function GhostLayer(props: { store: AppStore; ghost: Ghost | null }) {
       );
     case 'probe':
       return <Probe color={ghost.color} at={ghost.point} ghost />;
+    case 'items':
+      return <ItemsGhost store={store} ghost={ghost} />;
+    case 'area':
+      return (
+        <polygon
+          class="selection-area"
+          aria-hidden="true"
+          points={ghost.points.map((p) => `${fmt(p.x)},${fmt(p.y)}`).join(' ')}
+        />
+      );
   }
+}
+
+/** Several parts and wires being moved or pasted, translucent (REQ-INT-022, 023). */
+function ItemsGhost(props: { store: AppStore; ghost: Extract<Ghost, { kind: 'items' }> }) {
+  const { store, ghost } = props;
+  const { x, y } = ghost.offset;
+  return (
+    <g
+      class="ghost"
+      data-ghost-valid={String(ghost.valid)}
+      data-ghost-items={ghost.parts.length + ghost.wires.length}
+      {...(x || y ? { transform: `translate(${fmt(x)} ${fmt(y)})` } : {})}
+    >
+      {ghost.wires.map((w) => {
+        const from = holePoint(w.from);
+        const to = holePoint(w.to);
+        return from && to ? (
+          <WireShape
+            key={w.id}
+            from={from}
+            to={to}
+            bends={w.bendPoints}
+            color={w.color}
+            ghost={ghost.valid ? 'ok' : 'bad'}
+          />
+        ) : null;
+      })}
+      {ghost.parts.map((p) => {
+        const entry = store.catalog.variant(p.defId);
+        return entry.ok ? (
+          <PartShape
+            key={p.id}
+            store={store}
+            part={p}
+            entry={entry.value}
+            pins={pinPoints(p)}
+            body={p.body}
+            appearance={ghost.valid ? 'ghost' : 'ghost-invalid'}
+          />
+        ) : null;
+      })}
+    </g>
+  );
 }
 
 export function Probe(props: {

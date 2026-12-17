@@ -177,6 +177,18 @@ export function createSimBridge(opts: {
       inputs.value = { ...inputs.value, [partId]: { ...inputs.value[partId], [key]: value } };
       host.setInput(partId, key, value);
     },
+    /** Replaces every switch state at once: a loaded circuit's (REQ-SAVE-001). */
+    setInputs(next: InputState) {
+      const d = doc.peek();
+      const kept: Record<PartId, Readonly<Record<string, InputValue>>> = {};
+      for (const [id, values] of Object.entries(next)) if (d.parts[id]) kept[id] = { ...values };
+      inputs.value = kept;
+      // Every input is sent, defaults included, so nothing from the last document lingers.
+      for (const p of Object.values(d.parts)) {
+        const values = { ...defaultsFor(p.defId), ...kept[p.id] };
+        for (const [key, value] of Object.entries(values)) host.setInput(p.id, key, value);
+      }
+    },
     /** Stop, and put every switch and button back to its default (REQ-INS-002). */
     reset() {
       batch(() => {
