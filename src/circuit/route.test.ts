@@ -153,37 +153,49 @@ describe('routeWire (design §5 Routing)', () => {
     expect(routed).toBeGreaterThan(150);
   });
 
-  it('REQ-LAY-007: routes in under 16 ms on a board with 60 parts and 100 wires', () => {
-    const bodies: Rect[] = [];
-    const blocked = new Set<string>();
-    const others: Point[][] = [];
-    for (let i = 0; i < 60; i++) {
-      const row = 2 + (i % 30) * 2;
-      const col = i < 30 ? 'c' : 'h';
-      blocked.add(`${col}${row}`);
-      bodies.push({ x: row - 0.3, y: P(`${col}${row}`).y - 0.3, w: 0.6, h: 0.6 });
-    }
-    for (let i = 0; i < 100; i++) {
-      const row = 1 + (i % 60);
-      others.push([P(`a${row}`), P(`j${Math.min(63, row + 2)}`)]);
-    }
-    const t0 = performance.now();
-    const r = routeWire(input('e1', 'f63', { bodies, blocked, others }));
-    const ms = performance.now() - t0;
-    expect(r.ok).toBe(true);
-    expect(ms).toBeLessThan(16);
-  });
+  // Timing depends on the machine; shared CI runners skip it (as src/sim/perf.test.ts).
+  it.skipIf(Boolean(process.env['CI']))(
+    'REQ-LAY-007: routes in under 16 ms on a board with 60 parts and 100 wires',
+    () => {
+      const bodies: Rect[] = [];
+      const blocked = new Set<string>();
+      const others: Point[][] = [];
+      for (let i = 0; i < 60; i++) {
+        const row = 2 + (i % 30) * 2;
+        const col = i < 30 ? 'c' : 'h';
+        blocked.add(`${col}${row}`);
+        bodies.push({ x: row - 0.3, y: P(`${col}${row}`).y - 0.3, w: 0.6, h: 0.6 });
+      }
+      for (let i = 0; i < 100; i++) {
+        const row = 1 + (i % 60);
+        others.push([P(`a${row}`), P(`j${Math.min(63, row + 2)}`)]);
+      }
+      const t0 = performance.now();
+      const r = routeWire(input('e1', 'f63', { bodies, blocked, others }));
+      const ms = performance.now() - t0;
+      expect(r.ok).toBe(true);
+      expect(ms).toBeLessThan(16);
+    },
+  );
 });
 
 describe('tidyRoutes (design §5 Tidy)', () => {
-  it('REQ-LAY-008: Tidy of 100 wires on a 60-part board takes under 500 ms', async () => {
-    const { randomBuild } = await import('../../tests/helpers/randomBuild.ts');
-    const { tidyRoutes } = await import('./route.ts');
-    let doc = randomBuild(7, 90, 140);
-    for (let s = 8; Object.keys(doc.parts).length < 60 || Object.keys(doc.wires).length < 100; s++)
-      doc = randomBuild(s, 90, 140);
-    const t0 = performance.now();
-    tidyRoutes(doc, []);
-    expect(performance.now() - t0).toBeLessThan(500);
-  });
+  // Timing depends on the machine; shared CI runners skip it (as src/sim/perf.test.ts).
+  it.skipIf(Boolean(process.env['CI']))(
+    'REQ-LAY-008: Tidy of 100 wires on a 60-part board takes under 500 ms',
+    async () => {
+      const { randomBuild } = await import('../../tests/helpers/randomBuild.ts');
+      const { tidyRoutes } = await import('./route.ts');
+      let doc = randomBuild(7, 90, 140);
+      for (
+        let s = 8;
+        Object.keys(doc.parts).length < 60 || Object.keys(doc.wires).length < 100;
+        s++
+      )
+        doc = randomBuild(s, 90, 140);
+      const t0 = performance.now();
+      tidyRoutes(doc, []);
+      expect(performance.now() - t0).toBeLessThan(500);
+    },
+  );
 });
