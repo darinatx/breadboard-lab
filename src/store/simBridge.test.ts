@@ -175,6 +175,37 @@ describe('simulation bridge, failures (Phase 4)', () => {
     expect(store.sim.failures.value).toEqual([]);
   });
 
+  it('REQ-SBX-003: Repair all replaces every damaged part in one undoable edit and stops the run', async () => {
+    const { store, runFor } = clocked();
+    store.editor.resetDocument(
+      circuit()
+        .part('B1', 'battery-9v', { '+': 'top+:1', '-': 'top-:1' })
+        .part('D1', 'led-red', { anode: 'top+:10', cathode: 'top-:10' })
+        .part('D2', 'led-green', { anode: 'top+:14', cathode: 'top-:14' })
+        .build(),
+    );
+    store.sim.setRunning(true);
+    await flush();
+    await runFor(200);
+    expect([...store.damagedParts.value].sort()).toEqual(['D1', 'D2']);
+    const ids = store.repairAll();
+    await flush();
+    expect(ids).toHaveLength(2);
+    expect(store.sim.running.value).toBe(false);
+    expect(store.damagedParts.value).toEqual([]);
+    expect(store.sim.failures.value).toEqual([]);
+    const parts = store.editor.doc.value.parts;
+    expect(ids.map((id) => parts[id]?.label).sort()).toEqual(['D1', 'D2']);
+    expect(ids.map((id) => parts[id]?.pinHoles.anode).sort()).toEqual(['top+:10', 'top+:14']);
+    store.editor.undo();
+    await flush();
+    expect([...store.damagedParts.value].sort()).toEqual(['D1', 'D2']);
+    store.editor.redo();
+    await flush();
+    expect(store.damagedParts.value).toEqual([]);
+    expect(store.repairAll()).toEqual([]);
+  });
+
   it('REQ-FAIL-015: after a damaged part is deleted, a new part never reuses its id', async () => {
     const { store, runFor } = clocked();
     store.editor.resetDocument(

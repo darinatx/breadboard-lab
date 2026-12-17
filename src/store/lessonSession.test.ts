@@ -211,27 +211,29 @@ describe('lesson session', () => {
     expect(s.mistakes.value).toEqual([]);
   });
 
-  it('REQ-LES-009, REQ-LES-016: exit returns to the list; free build keeps its circuit; the last screen reopens', async () => {
+  it('REQ-LES-009, REQ-SBX-001: exit returns to the list; the Sandbox has every part; the last screen reopens', async () => {
     const storage = memory();
     const { s, e } = setup(storage);
-    s.openFreeBuild();
-    e.startPlacing('resistor-470');
-    e.placeAt(at('a30'));
-    e.placeAt(at('a30'));
-    const free = e.doc.value;
+    s.openSandbox();
+    expect(s.screen.value).toEqual({ kind: 'sandbox' });
+    expect(storage.data[LAST_SCREEN_KEY]).toBe('sandbox');
     s.openLesson('test-first-light');
     expect(storage.data[LAST_SCREEN_KEY]).toBe('lesson:test-first-light');
     s.exitLesson();
     expect(s.screen.value).toEqual({ kind: 'list' });
     expect(e.isLocked('B1')).toBe(false);
-    s.openFreeBuild();
-    expect(e.doc.value).toEqual(free);
+    s.openSandbox();
     expect(e.left('led-red')).toBeNull();
-    expect(storage.data[LAST_SCREEN_KEY]).toBe('free');
     storage.data[LAST_SCREEN_KEY] = 'lesson:test-first-light';
     const again = setup(storage);
     expect(again.s.screen.value).toEqual({ kind: 'lesson', id: 'test-first-light' });
     expect(again.s.introOpen.value).toBe(true);
+  });
+
+  it('REQ-SBX-001: a remembered Free build (before Phase 6) opens the Sandbox', () => {
+    const storage = memory({ [LAST_SCREEN_KEY]: 'free' });
+    const { s } = setup(storage);
+    expect(s.screen.value).toEqual({ kind: 'sandbox' });
   });
 
   it('REQ-LES-009, REQ-LES-016: unlock all, reset progress, and corrupt storage', () => {

@@ -1,14 +1,14 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Opens the app in Free build (it starts on the lesson list otherwise) with the controls tip
+ * Opens the app in the Sandbox (it starts on the lesson list otherwise) with the controls tip
  * already dismissed (unless asked otherwise).
  */
 export async function openApp(page: Page, opts: { keepTip?: boolean } = {}) {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('bbl.e2e.started')) {
       sessionStorage.setItem('bbl.e2e.started', '1');
-      localStorage.setItem('bbl.screen.last', 'free');
+      localStorage.setItem('bbl.screen.last', 'sandbox');
     }
   });
   if (!opts.keepTip) {

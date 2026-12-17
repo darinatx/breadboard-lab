@@ -9,6 +9,7 @@
 |---|---|---|
 | 2026-12-16 | Initial draft | Requirements approved 2026-12-16 |
 | 2026-12-16 | Approved with open questions 1–3 as proposed: Tidy in the wire-mode banner and on T; hover lifts an item; routes never go under bodies. | Product owner |
+| 2026-12-17 | The router's two timing tests (route under 16 ms, Tidy under 500 ms) skip on shared CI runners, as the simulator's do; they still run locally at every gate. | CI: Tidy took 618 ms on a GitHub runner with no code change |
 | 2026-12-16 | Picking uses `itemsAt` (body rects, legs, wire paths) instead of `elementsFromPoint`; `tidyWires` takes body rects and a skip set instead of the catalog; `addWire` takes an optional route. | Implementation (T4, T7): pure, unit-testable picking; `circuit/` can't import visuals; locked lesson wires must not move |
 | 2026-12-16 | Probes score the whole probe length (4.2) instead of 1.5 units, and keep their usual lean on a tie instead of straight up. | Implementation (T11): a 1.5-unit check let the grip still cover a dome; keeping the familiar lean means probes only move when they must |
 | 2026-12-16 | Routing is a shortest path over a visibility graph (ends plus the corners of grown obstacles) instead of A* on the row-and-column grid; Tidy sorts by straight-line length. | REQ-LAY-007 changed after the exit-review demo (direct routes) |

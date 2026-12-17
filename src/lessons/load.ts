@@ -17,7 +17,7 @@ import {
   type Ghost,
   type Lesson,
 } from './schema.ts';
-import { validate, type SchemaIssue } from './schemaKit.ts';
+import { validate, type SchemaIssue } from '../core/schemaKit.ts';
 import { rolesIn } from './text.ts';
 
 export type LessonError = SchemaIssue;

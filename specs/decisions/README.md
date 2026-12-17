@@ -17,3 +17,5 @@ One file per significant decision: `ADR-NNN-short-title.md`, using [the template
 | [011](ADR-011-ui-tokens-and-components.md) | UI built from shared tokens and components, enforced by a lint | Accepted |
 | [012](ADR-012-lesson-runtime.md) | Lesson runtime: pure evaluator on the main thread, schema from one declaration | Accepted |
 | [013](ADR-013-guided-steps.md) | Guided steps can be finished by what the player did, not only by the circuit | Accepted |
+| [014](ADR-014-board-layering-and-wire-routing.md) | Board layering and wire routing | Accepted |
+| [015](ADR-015-save-and-link-formats.md) | Save file and share link formats | Accepted |

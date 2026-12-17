@@ -148,3 +148,55 @@ test('REQ-INS-011: the inspector lists limits when stopped, and live values agai
   await expect(row).toHaveAttribute('data-level', 'ok');
   await expect(insp.getByTestId('heat')).toBeVisible();
 });
+
+test('REQ-INS-011: a hot part pulled out of its circuit keeps its heat bar while it cools', async ({
+  page,
+}) => {
+  await openApp(page);
+  // 100 Ω straight across 9 V: about 0.8 W in a 1/4 W resistor, so it heats.
+  await loadCircuit(
+    page,
+    circuit()
+      .part('B1', 'battery-9v', { '+': 'top+:20', '-': 'top-:20' })
+      .part('R1', 'resistor-100', { '1': 'top+:25', '2': 'a30' })
+      .wire('c30', 'top-:30')
+      .build(),
+  );
+  await setRunning(page, true);
+  const heat = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __bbl: {
+              sim: { snapshot: { value: { parts: Record<string, { heat?: number }> } | null } };
+            };
+          }
+        ).__bbl.sim.snapshot.value?.parts['R1']?.heat ?? 0,
+    );
+  await expect.poll(heat).toBeGreaterThan(0.2);
+  // Pull the wire: R1 is no longer in a complete circuit.
+  await page.evaluate(() => {
+    const e = (
+      window as unknown as {
+        __bbl: { editor: { select(i: unknown): void; deleteSelected(): void } };
+      }
+    ).__bbl.editor;
+    e.select({ kind: 'wire', id: 'W1' });
+    e.deleteSelected();
+  });
+  await selectPart(page, 'R1');
+  if (await isPhone(page))
+    await press(
+      page,
+      page.getByRole('toolbar', { name: 'Selected item' }).getByRole('button', { name: 'Inspect' }),
+    );
+  const insp = page.locator('[data-testid="inspector"]:visible');
+  await expect(insp.getByTestId('inspector-status')).toHaveText('Not part of a complete circuit');
+  const bar = insp.getByTestId('heat');
+  await expect(bar).toBeVisible();
+  const first = Number(await bar.getAttribute('value'));
+  expect(first).toBeGreaterThan(0);
+  // It cools: the bar goes down.
+  await expect.poll(async () => Number(await bar.getAttribute('value'))).toBeLessThan(first);
+});

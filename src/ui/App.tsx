@@ -5,13 +5,20 @@ import type { AppStore } from '../store/appStore.ts';
 import { BottomSheet } from './BottomSheet.tsx';
 import {
   ContextMenu,
+  SelectionToolbar,
+  DamageButton,
   HistoryButtons,
   MeterButton,
   Notice,
+  PasteButton,
   PhoneToolbar,
+  RepairAllButton,
   RunControls,
+  SelectButton,
+  Toast,
   WireButton,
 } from './controls.tsx';
+import { CircuitDialogs, CircuitMenu, importFile } from './Circuits.tsx';
 import { HoleReadout } from './HoleReadout.tsx';
 import { Inspector } from './Inspector.tsx';
 import { inspectorSide } from './inspectorSide.ts';
@@ -34,15 +41,22 @@ import { Panel } from './kit/kit.tsx';
 const PHONE_MAX = 599;
 /** The parts panel starts open from this shell width (design §10: collapsible). */
 const BIN_OPEN_MIN = 1024;
+/** Below this shell width the Sandbox's Damage, Repair all and Paste leave the header. */
+const FULL_HEADER_MIN = 1100;
 
 /** The lesson list, or the workbench for a lesson or free build (REQ-LES-009). */
 export function App(props: { store: AppStore }) {
   const { store } = props;
   useFailSounds(store);
-  return store.lessons.screen.value.kind === 'list' ? (
-    <LessonList store={store} />
-  ) : (
-    <Workbench store={store} />
+  return (
+    <>
+      {store.lessons.screen.value.kind === 'list' ? (
+        <LessonList store={store} />
+      ) : (
+        <Workbench store={store} />
+      )}
+      <CircuitDialogs store={store} />
+    </>
   );
 }
 
@@ -158,6 +172,7 @@ function Workbench(props: { store: AppStore }) {
     setSide(inspectorSide(el ? el.getBoundingClientRect() : null, right, left));
   }, [sel, view, editedDoc, dragging, phone, lesson]);
   const meterOn = store.editor.meter.value.mode !== 'off';
+  const touch = phone || store.detectedInput.value === 'touch';
   const placing = store.editor.tool.value;
   const placingEntry = placing.kind === 'placing' ? store.catalog.variant(placing.defId) : null;
   const placingDef = placingEntry?.ok ? placingEntry.value.def : null;
@@ -193,9 +208,13 @@ function Workbench(props: { store: AppStore }) {
           <Icon name="back" />
           <span class="button__text">Lessons</span>
         </button>
-        <h1 class="bar__title" data-testid="bar-title">
-          {lesson ? lesson.title : 'Free build'}
-        </h1>
+        {lesson ? (
+          <h1 class="bar__title" data-testid="bar-title">
+            {lesson.title}
+          </h1>
+        ) : (
+          <CircuitMenu store={store} simulation={phone || shellWidth < FULL_HEADER_MIN} />
+        )}
         <div class="bar__tools wide-only" role="toolbar" aria-label="Building tools">
           <div class="bar__group" role="group" aria-label="Build">
             <button
@@ -210,13 +229,17 @@ function Workbench(props: { store: AppStore }) {
               <span class="button__text">Parts</span>
             </button>
             <WireButton store={store} />
+            <SelectButton store={store} />
             <MeterButton store={store} />
           </div>
           <div class="bar__group" role="group" aria-label="Run">
             <RunControls store={store} />
+            {!lesson && shellWidth >= FULL_HEADER_MIN && <DamageButton store={store} />}
+            {(lesson || shellWidth >= FULL_HEADER_MIN) && <RepairAllButton store={store} />}
           </div>
           <div class="bar__group" role="group" aria-label="Edit">
             <HistoryButtons store={store} />
+            {shellWidth >= FULL_HEADER_MIN && <PasteButton store={store} />}
           </div>
         </div>
         <div class="bar__actions">
@@ -236,7 +259,24 @@ function Workbench(props: { store: AppStore }) {
       </aside>
       <main class="stage">
         {lesson && phone && <LessonStrip store={store} />}
-        <div class="board-area" ref={areaRef} data-testid="board-area">
+        <div
+          class="board-area"
+          ref={areaRef}
+          data-testid="board-area"
+          {...(lesson
+            ? {}
+            : {
+                onDragOver: (ev: DragEvent) => {
+                  if (ev.dataTransfer?.types.includes('Files')) ev.preventDefault();
+                },
+                onDrop: (ev: DragEvent) => {
+                  const f = ev.dataTransfer?.files[0];
+                  if (!f) return;
+                  ev.preventDefault();
+                  importFile(store, f);
+                },
+              })}
+        >
           <BoardSvg store={store} />
           {/* The board's top-left corner: the running pill, then the mode banner, stacked. */}
           <div class="board-corner">
@@ -247,12 +287,20 @@ function Workbench(props: { store: AppStore }) {
               </div>
             )}
             {placing.kind !== 'select' && (
-              <div class="mode-banner" role="status">
+              <div class="mode-banner" role="status" data-testid="mode-banner">
                 {placing.kind === 'placing'
                   ? placingText(placingDef, placing.first, { phone })
-                  : placing.from
-                    ? `Wire from ${placing.from}: tap another hole`
-                    : 'Wire mode: drag or tap two holes'}
+                  : placing.kind === 'selecting'
+                    ? touch
+                      ? 'Select: draw around parts or tap them'
+                      : 'Select: drag around parts or click them'
+                    : placing.kind === 'pasting'
+                      ? touch
+                        ? 'Paste: drag it into place'
+                        : 'Paste: click where it goes'
+                      : placing.from
+                        ? `Wire from ${placing.from}: tap another hole`
+                        : 'Wire mode: drag or tap two holes'}
                 {placing.kind === 'wiring' &&
                   Object.keys(store.editor.doc.value.wires).length > 0 && (
                     <button
@@ -264,8 +312,23 @@ function Workbench(props: { store: AppStore }) {
                       Tidy
                     </button>
                   )}
-                <button type="button" class="button" onClick={() => store.editor.cancel()}>
-                  {placing.kind === 'placing' ? 'Cancel' : 'Done'}
+                {placing.kind === 'pasting' && touch && (
+                  <button
+                    type="button"
+                    class="button"
+                    data-testid="paste-place"
+                    onClick={() => store.editor.placePaste()}
+                  >
+                    Place
+                  </button>
+                )}
+                <button
+                  type="button"
+                  class={placing.kind === 'pasting' ? 'button button--ghost' : 'button'}
+                  data-testid="mode-done"
+                  onClick={() => store.editor.cancel()}
+                >
+                  {placing.kind === 'placing' || placing.kind === 'pasting' ? 'Cancel' : 'Done'}
                 </button>
               </div>
             )}
@@ -279,8 +342,10 @@ function Workbench(props: { store: AppStore }) {
               <Multimeter store={store} />
             </div>
           )}
+          <SelectionToolbar store={store} touch={touch} />
           <ContextMenu store={store} />
           <Notice store={store} />
+          <Toast store={store} />
           <FailureCard store={store} phone={phone} />
           {lesson && <MistakeCard store={store} phone={phone} />}
           <PanelHost store={store} phone={phone} />

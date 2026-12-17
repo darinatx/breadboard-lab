@@ -20,7 +20,7 @@ import {
   type Infer,
   type JsonSchema,
   type Schema,
-} from './schemaKit.ts';
+} from '../core/schemaKit.ts';
 
 /** "c10" or "top+:7". */
 export const HOLE_PATTERN =

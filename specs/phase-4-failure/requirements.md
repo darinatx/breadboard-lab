@@ -12,6 +12,7 @@
 | 2026-12-15 | REQ-FAIL-016: what happens to a still-overloaded part when damage is turned back on. | Product owner, Phase 4 exit demo: the LED kept working after damage was switched back on |
 | 2026-12-15 | REQ-FAIL-015: Replace while running stops the simulation. | Product owner, Phase 4 exit demo: a replaced LED burned out again at once in the still-faulty circuit |
 | 2026-12-15 | REQ-INS-011 example reworded for the compact inspector (limit shown inside the reading tile). Behaviour unchanged. | Product owner, Phase 4 exit demo |
+| 2026-12-16 | REQ-INS-011: a part that leaves its circuit keeps its heat bar while it cools. | Product owner: pulled-out parts looked cold at once although the simulator keeps their heat |
 | 2026-12-15 | Traceability table filled at exit review: every requirement has passing tests. | Phase 4 exit |
 | 2026-12-15 | Out-of-scope note on saving damage reworded to match architecture §4.3 and ADR-010 (damage beside the document). No requirement changed. | Phase 4 design approval (open question 5) |
 
@@ -181,6 +182,7 @@ Parts fail the way real ones do, and the app explains why with the real numbers.
 - **Acceptance criteria:**
   - E.g. a Current reading of "14.9 mA" with "of 20 mA" and a bar beside it; amber from 80% of the limit, red above it.
   - A heat bar from cool to failing; a damaged part shows its damage kind instead of live values.
+  - A part that still has heat keeps its heat bar while it cools, even when it is not plugged in or not part of a complete circuit (it has no live values then); the bar goes when the heat reaches 0.
   - Stopped, the inspector still lists the ratings.
 - **Notes:** Roadmap scope entry of 2026-12-15.
 
@@ -235,7 +237,7 @@ Parts fail the way real ones do, and the app explains why with the real numbers.
 | REQ-FAIL-014 | Must | design §11 | T8, T9 | `src/store/simBridge.test.ts`, `src/ui/failureText.test.ts`, `src/worker/host.test.ts`, `tests/e2e/failure.spec.ts` | Done |
 | REQ-FAIL-015 | Must | design §9, §11 | T7, T9 | `src/circuit/commands.test.ts`, `src/sim/engine.test.ts`, `src/store/simBridge.test.ts`, `src/worker/handler.test.ts`, `src/worker/host.test.ts`, `tests/e2e/failure.spec.ts` | Done |
 | REQ-FAIL-016 | Must | design §6, §9, §11 | T4, T7, T9 | `src/sim/engine.test.ts`, `src/store/simBridge.test.ts`, `src/ui/failureText.test.ts`, `src/worker/handler.test.ts`, `src/worker/host.test.ts`, `tests/e2e/failure.spec.ts` | Done |
-| REQ-INS-011 | Must | design §11 | T9 | `src/ui/format.test.ts`, `tests/e2e/inspector.spec.ts` | Done |
+| REQ-INS-011 | Must | design §11 | T9 | `src/ui/format.test.ts`, `src/ui/inspectorValues.test.ts`, `tests/e2e/inspector.spec.ts` | Done |
 | REQ-FAIL-017 | Should | design §10 | T10 | `src/render/stress.test.ts` | Done |
 | REQ-FAIL-018 | Must | design §14 | T12 | `tests/unit/simDemo.test.ts` | Done |
 | REQ-FAIL-019 | Must | design §8, §14 | T6, T12 | `src/sim/perf.test.ts` | Done |

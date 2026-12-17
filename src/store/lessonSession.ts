@@ -43,7 +43,7 @@ export const PROGRESS_KEY = 'bbl.lessons.progress';
 export const UNLOCK_ALL_KEY = 'bbl.lessons.unlockAll';
 export const LAST_SCREEN_KEY = 'bbl.screen.last';
 
-export type Screen = { kind: 'list' } | { kind: 'free' } | { kind: 'lesson'; id: string };
+export type Screen = { kind: 'list' } | { kind: 'sandbox' } | { kind: 'lesson'; id: string };
 
 export interface LessonEntry {
   id: string;
@@ -85,6 +85,8 @@ export interface SessionDeps {
   clock?: WallClock;
   /** Pans board points into view when a step marks them (REQ-LES-021). */
   reveal?: (points: readonly Point[]) => void;
+  /** Opens the Sandbox's circuit into the editor, and saves it on leaving (REQ-SBX-001). */
+  sandbox?: { open(): void; leave(): void };
 }
 
 /** Results before the first snapshot: steps lessons are checked while stopped too. */
@@ -203,8 +205,6 @@ export function createLessonSession(deps: SessionDeps) {
   let cancelTimer = () => {};
   let lastRunning = false;
   let lastMeterMode = editor.meterConfig.peek().mode;
-  /** The free-build document, kept in memory while a lesson is open (design §5.6). */
-  let freeStash: CircuitDocument | null = null;
   let docRevision = 0;
   let lastDoc: CircuitDocument | null = null;
   let lastFailureKey = 0;
@@ -217,7 +217,7 @@ export function createLessonSession(deps: SessionDeps) {
     safeSet(storage, LAST_SCREEN_KEY, s.kind === 'lesson' ? `lesson:${s.id}` : s.kind);
 
   const leaveWorkbench = () => {
-    if (screen.peek().kind === 'free') freeStash = editor.doc.peek();
+    if (screen.peek().kind === 'sandbox') deps.sandbox?.leave();
     sim.setRunning(false);
   };
 
@@ -336,15 +336,18 @@ export function createLessonSession(deps: SessionDeps) {
       screen.value = { kind: 'list' };
       remember(screen.peek());
     },
-    /** The free workbench, as it was left (design §5.6). */
-    openFreeBuild() {
+    /** The Sandbox: every part, the last circuit used (REQ-SBX-001; Phase 6 design §5.9). */
+    openSandbox() {
       if (screen.peek().kind === 'lesson') session.exitLesson();
       batch(() => {
         deps.locked.value = new Set();
         deps.allowance.value = null;
-        editor.resetDocument(freeStash ?? emptyCircuit());
-        editor.setMeterMode('off');
-        screen.value = { kind: 'free' };
+        if (deps.sandbox) deps.sandbox.open();
+        else {
+          editor.resetDocument(emptyCircuit());
+          editor.setMeterMode('off');
+        }
+        screen.value = { kind: 'sandbox' };
       });
       remember(screen.peek());
     },
@@ -559,7 +562,8 @@ export function createLessonSession(deps: SessionDeps) {
 
   // ── First screen (REQ-LES-009) ───────────────────────────────────────
   const last = safeGet(storage, LAST_SCREEN_KEY);
-  if (last === 'free') session.openFreeBuild();
+  // 'free' was Free build's name before Phase 6.
+  if (last === 'sandbox' || last === 'free') session.openSandbox();
   else if (last?.startsWith('lesson:') && session.openLesson(last.slice(7))) {
     /* reopened fresh */
   } else screen.value = { kind: 'list' };

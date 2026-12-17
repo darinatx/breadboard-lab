@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "board": { "splitRails": true },
+  "parts": {
+    "p1": {
+      "id": "p1",
+      "defId": "battery-9v",
+      "label": "B1",
+      "rotation": 0,
+      "pinHoles": { "+": "top+:3", "-": "top-:3" },
+      "body": { "x": 4, "y": -6 }
+    },
+    "p2": {
+      "id": "p2",
+      "defId": "resistor-470",
+      "label": "R1",
+      "rotation": 0,
+      "pinHoles": { "1": "a10", "2": "a14" }
+    },
+    "p3": {
+      "id": "p3",
+      "defId": "led-red",
+      "label": "LED1",
+      "rotation": 0,
+      "pinHoles": { "anode": "e14", "cathode": "e15" },
+      "bodySide": -1
+    }
+  },
+  "wires": {
+    "w1": {
+      "id": "w1",
+      "from": "top+:5",
+      "to": "c10",
+      "color": "red",
+      "bendPoints": [{ "x": 9.5, "y": 2.25 }],
+      "routed": true
+    },
+    "w2": {
+      "id": "w2",
+      "from": "c15",
+      "to": "top-:12",
+      "color": "black",
+      "bendPoints": [],
+      "route": true
+    }
+  }
+}

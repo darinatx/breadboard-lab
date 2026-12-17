@@ -2,7 +2,7 @@
  * Editor state: the document history, tools, selection, drag previews, meter probes and
  * panels (Phase 3 design §6). Every document change goes through `circuit/commands.ts`.
  */
-import { batch, computed, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import type { HoleKey } from '../board/keys.ts';
 import type { Catalog, PartDef } from '../catalog/index.ts';
 import { flippable, rotatable } from '../catalog/define.ts';
@@ -53,6 +53,24 @@ import {
   placeAt,
 } from '../circuit/placement.ts';
 import type { Result } from '../core/result.ts';
+import {
+  copyItems,
+  deleteItems,
+  emptySet,
+  itemsInArea,
+  moveItems,
+  pasteItems,
+  pruned,
+  replaceParts,
+  setOf,
+  setSize,
+  toggled,
+  union,
+  type Fragment,
+  type ItemRef,
+  type SelectionSet,
+} from '../circuit/selection.ts';
+import type { InputValue } from '../circuit/document.ts';
 import type { MeterConfig, MeterMode } from '../sim/instruments/meter.ts';
 import { canRedo, canUndo, commit, createHistory, redo, undo, type History } from './history.ts';
 
@@ -65,7 +83,11 @@ export type Tool =
       /** Two-leg parts: the hole of the first leg once it's placed (REQ-INT-004). */
       first: HoleKey | null;
     }
-  | { kind: 'wiring'; from: HoleKey | null };
+  | { kind: 'wiring'; from: HoleKey | null }
+  /** Touch Select mode: drags draw a lasso, taps toggle items (REQ-INT-021). */
+  | { kind: 'selecting' }
+  /** Placing a copied fragment, moved by whole holes (REQ-INT-023). */
+  | { kind: 'pasting'; fragment: Fragment; dx: number; dy: number; keepClipboard?: boolean };
 
 export type Selection = { kind: 'part' | 'wire'; id: string } | null;
 
@@ -79,7 +101,13 @@ export type DragTarget =
   | { kind: 'wire-middle'; wireId: string }
   | { kind: 'probe'; color: 'red' | 'black' }
   | { kind: 'new-part'; defId: string }
-  | { kind: 'new-wire'; from: HoleKey };
+  | { kind: 'new-wire'; from: HoleKey }
+  /** The whole selection set, moved together (REQ-INT-022). */
+  | { kind: 'group' }
+  /** A paste ghost dragged by touch (REQ-INT-023). */
+  | { kind: 'paste' }
+  /** An area being drawn: Shift-drag rectangle or Select-mode lasso (REQ-INT-021). */
+  | { kind: 'area'; shape: 'box' | 'lasso'; add: boolean };
 
 /** What the board draws instead of the item being dragged. */
 export type Ghost =
@@ -104,7 +132,18 @@ export type Ghost =
       valid: boolean;
     }
   | { kind: 'rubber'; from: Point; to: Point; valid: boolean }
-  | { kind: 'probe'; color: 'red' | 'black'; point: Point; hole: HoleKey | null };
+  | { kind: 'probe'; color: 'red' | 'black'; point: Point; hole: HoleKey | null }
+  /** Several items drawn moved: a group drag or a paste (REQ-INT-022, 023). */
+  | {
+      kind: 'items';
+      parts: readonly PlacedPart[];
+      wires: readonly Wire[];
+      valid: boolean;
+      /** Drawn moved by this many board units (where the items can't actually go). */
+      offset: Point;
+    }
+  /** The area being drawn, in board units (REQ-INT-021). */
+  | { kind: 'area'; points: Point[] };
 
 export interface Drag {
   target: DragTarget;
@@ -120,6 +159,8 @@ export interface Drag {
   selectNew?: boolean;
   /** Two-leg parts dragged from the bin: the hole the first leg drops into. */
   firstLeg?: HoleKey | null;
+  /** A touch paste drag: the ghost's offset when the drag began. */
+  pasteFrom?: { dx: number; dy: number };
 }
 
 export interface MeterState {
@@ -167,6 +208,10 @@ export interface EditorOptions {
   ) => 1 | -1 | undefined;
   /** Where a part's one-sided body (LED dome) is drawn now, bent or not (REQ-LAY-006). */
   domeAt?: (part: PlacedPart) => Point | null;
+  /** Each part's body rects, for area selection (REQ-INT-021). */
+  bodyRectsByPart?: (doc: CircuitDocument) => ReadonlyMap<string, readonly Rect[]>;
+  /** Pasted parts' switch states, under their new ids (REQ-INT-023). */
+  onPaste?: (inputs: Record<string, Record<string, InputValue>>) => void;
 }
 
 /** Edits a steps lesson can wait for (design §10.4). */
@@ -192,6 +237,10 @@ export function createEditor(
   const doc = computed(() => history.value.present);
   const tool = signal<Tool>({ kind: 'select' });
   const selection = signal<Selection>(null);
+  /** Two or more items, or single wire ends (REQ-INT-021); `selection` is then null. */
+  const group = signal<SelectionSet | null>(null);
+  /** Copied items, kept for the session (REQ-INT-023). */
+  const clipboard = signal<Fragment | null>(null);
   const drag = signal<Drag | null>(null);
   /** Ghost while placing with a mouse (no button held). */
   const hoverGhost = signal<Ghost | null>(null);
@@ -230,6 +279,14 @@ export function createEditor(
       defaultWireColor(from, to, wirePalette.value),
       r.ok ? r.bends : undefined,
     );
+  };
+
+  /** A routed wire re-routed among everything else, for group moves (REQ-LAY-007). */
+  const rerouteIn = (d: CircuitDocument, wireId: string): Point[] | null => {
+    const w = d.wires[wireId];
+    if (!w) return null;
+    const r = routeInDocument(d, w.from, w.to, options.bodyRects?.(d) ?? [], wireId);
+    return r.ok ? r.bends : null;
   };
 
   /** A loaded document with its wires marked `route` routed; others keep their shape (REQ-LAY-011). */
@@ -551,6 +608,56 @@ export function createEditor(
           firstLeg: free ? hole : null,
         };
       }
+      case 'group': {
+        const set = group.value;
+        if (!set) return { ...d, ghost: null, edit: null, focus: null };
+        const dx = Math.round(at.x - d.start.x);
+        const dy = Math.round(at.y - d.start.y);
+        const r = moveItems(current, set, dx, dy, rerouteIn);
+        const moved = r.ok ? r.value : null;
+        const parts = [...set.parts].flatMap((id) => {
+          const x = (moved ?? current).parts[id];
+          return x ? [x] : [];
+        });
+        const ids = new Set([...set.wires, ...[...set.ends].map((e) => e.split(':')[0] ?? '')]);
+        const wires = [...ids].flatMap((id) => {
+          const x = (moved ?? current).wires[id];
+          return x ? [x] : [];
+        });
+        const ghost: Ghost = moved
+          ? { kind: 'items', parts, wires, valid: true, offset: { x: 0, y: 0 } }
+          : {
+              kind: 'items',
+              parts: [...set.parts].flatMap((id) => current.parts[id] ?? []),
+              wires: [...ids].flatMap((id) => current.wires[id] ?? []),
+              valid: false,
+              offset: { x: dx, y: dy },
+            };
+        return {
+          ...d,
+          ghost,
+          focus: null,
+          edit: moved && (dx !== 0 || dy !== 0) ? () => ({ ok: true, value: moved }) : null,
+        };
+      }
+      case 'paste': {
+        const tl = tool.value;
+        if (tl.kind !== 'pasting') return { ...d, ghost: null, edit: null, focus: null };
+        // The ghost moves with the finger, from where it was (ADR-008: not under the finger).
+        const base = d.pasteFrom ?? { dx: tl.dx, dy: tl.dy };
+        const dx = base.dx + Math.round(at.x - d.start.x);
+        const dy = base.dy + Math.round(at.y - d.start.y);
+        tool.value = { ...tl, dx, dy };
+        return { ...d, pasteFrom: base, ghost: null, edit: null, focus: null };
+      }
+      case 'area': {
+        const prev = d.ghost?.kind === 'area' ? d.ghost.points : [d.start];
+        const points =
+          t.shape === 'box'
+            ? [d.start, { x: at.x, y: d.start.y }, at, { x: d.start.x, y: at.y }]
+            : [...prev, at];
+        return { ...d, ghost: { kind: 'area', points }, edit: null, focus: null };
+      }
       case 'new-wire': {
         const hole = nearestHole(at);
         const from = pointOf(t.from) ?? d.start;
@@ -592,12 +699,90 @@ export function createEditor(
   };
   const wiresAllowed = () => options.allowance?.()?.wire ?? true;
 
+  // ── Selection set (Phase 6 design §3, §5.5) ─────────────────────────
+  /** One part or wire → `selection`; more, or any single wire end → `group`. */
+  const setSelected = (set: SelectionSet) =>
+    batch(() => {
+      const n = setSize(set);
+      if (n === 1 && set.ends.size === 0) {
+        const [part] = set.parts;
+        const [wire] = set.wires;
+        group.value = null;
+        selection.value = part ? { kind: 'part', id: part } : { kind: 'wire', id: wire as string };
+        return;
+      }
+      selection.value = null;
+      group.value = n === 0 ? null : set;
+    });
+  const selectedSet = computed<SelectionSet>(
+    () => group.value ?? (selection.value ? setOf([selection.value]) : emptySet()),
+  );
+  /** A locked id in the set, if any (REQ-LES-010). */
+  const lockedIn = (set: SelectionSet): string | undefined =>
+    [...set.parts, ...set.wires, ...[...set.ends].map((e) => e.split(':')[0] ?? '')].find(isLocked);
+  // Picking one item drops the group; edits drop items that are gone.
+  effect(() => {
+    if (selection.value !== null && group.peek() !== null) group.value = null;
+  });
+  effect(() => {
+    const d = doc.value;
+    const g = group.peek();
+    if (!g) return;
+    const p = pruned(g, d);
+    if (setSize(p) !== setSize(g)) setSelected(p);
+  });
+
+  /** The paste ghost: the fragment where it would land (REQ-INT-023). */
+  const pasteGhost = computed<Ghost | null>(() => {
+    const t = tool.value;
+    if (t.kind !== 'pasting') return null;
+    const valid = pasteItems(doc.value, catalog, t.fragment, t.dx, t.dy).ok;
+    return {
+      kind: 'items',
+      parts: t.fragment.parts,
+      wires: t.fragment.wires,
+      valid,
+      offset: { x: t.dx, y: t.dy },
+    };
+  });
+
+  /** The middle of a fragment's leg and wire ends: the paste ghost is held there. */
+  const centerOf = (f: Fragment): Point => {
+    const pts = [
+      ...f.parts.flatMap((p) =>
+        Object.values(p.pinHoles).flatMap((h) => (h ? (pointOf(h) ?? []) : [])),
+      ),
+      ...f.wires.flatMap((w) => [pointOf(w.from), pointOf(w.to)].flatMap((p) => p ?? [])),
+    ];
+    if (pts.length === 0) return f.origin;
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    return {
+      x: (Math.min(...xs) + Math.max(...xs)) / 2,
+      y: (Math.min(...ys) + Math.max(...ys)) / 2,
+    };
+  };
+  const startPasteOf = (f: Fragment, at: Point | undefined, keepClipboard: boolean) => {
+    const c = centerOf(f);
+    const dx = at ? Math.round(at.x - c.x) : 0;
+    const dy = at ? Math.round(at.y - c.y) : 0;
+    batch(() => {
+      tool.value = { kind: 'pasting', fragment: f, dx, dy, keepClipboard };
+      hoverGhost.value = null;
+      menu.value = null;
+    });
+  };
+
   const editor = {
     history,
     doc,
     generation,
     tool,
     selection,
+    group,
+    selectedSet,
+    clipboard,
+    pasteGhost,
     drag,
     hoverGhost,
     hoverItem,
@@ -660,7 +845,9 @@ export function createEditor(
         else if (t.kind === 'wiring' && t.from !== null)
           tool.value = { kind: 'wiring', from: null };
         else if (t.kind === 'wiring') tool.value = { kind: 'select' };
-        else selection.value = null;
+        else if (t.kind === 'pasting') tool.value = { kind: 'select' };
+        else if (t.kind === 'selecting') tool.value = { kind: 'select' };
+        else setSelected(emptySet());
         hoverGhost.value = null;
       });
     },
@@ -669,14 +856,135 @@ export function createEditor(
     select(sel: Selection) {
       batch(() => {
         selection.value = sel;
+        if (sel === null) group.value = null;
         menu.value = null;
       });
+    },
+    /** Shift/Cmd-click, or a tap in Select mode: add or remove one item (REQ-INT-021). */
+    toggleSelected(item: ItemRef) {
+      batch(() => {
+        setSelected(toggled(selectedSet.peek(), item));
+        menu.value = null;
+      });
+    },
+    /** What an area takes, added to the set or instead of it (REQ-INT-021). */
+    selectArea(points: readonly Point[], add: boolean) {
+      const d = doc.value;
+      const found = itemsInArea(d, points, options.bodyRectsByPart?.(d) ?? new Map());
+      setSelected(add ? union(selectedSet.peek(), found) : found);
+    },
+    /** Cmd/Ctrl+A (REQ-INT-021). */
+    selectAll() {
+      const d = doc.value;
+      setSelected({
+        parts: new Set(Object.keys(d.parts)),
+        wires: new Set(Object.keys(d.wires)),
+        ends: new Set(),
+      });
+    },
+    clearSelection() {
+      setSelected(emptySet());
+    },
+    /** Touch Select mode on and off; the set is kept (REQ-INT-021). */
+    toggleSelectMode() {
+      batch(() => {
+        tool.value = tool.value.kind === 'selecting' ? { kind: 'select' } : { kind: 'selecting' };
+        hoverGhost.value = null;
+        menu.value = null;
+      });
+    },
+
+    // ── Copy and paste (REQ-INT-023) ───────────────────────────────────
+    /** Copies the selection with its switch states; false when nothing is selected. */
+    copy(inputs: Readonly<Record<string, Readonly<Record<string, InputValue>>>> = {}): boolean {
+      const f = copyItems(doc.value, selectedSet.peek(), inputs);
+      if (!f) return false;
+      clipboard.value = f;
+      return true;
+    },
+    cut(inputs: Readonly<Record<string, Readonly<Record<string, InputValue>>>> = {}) {
+      const locked = lockedIn(selectedSet.peek());
+      if (locked !== undefined) {
+        say(LOCKED_NOTICE);
+        return;
+      }
+      if (editor.copy(inputs)) editor.deleteSelected();
+    },
+    /** Pastes a copy of the selection without touching the clipboard. */
+    duplicate(
+      inputs: Readonly<Record<string, Readonly<Record<string, InputValue>>>> = {},
+      at?: Point,
+    ) {
+      const f = copyItems(doc.value, selectedSet.peek(), inputs);
+      if (f) startPasteOf(f, at, true);
+    },
+    /** Paste mode with the clipboard; `at` is where the ghost's top-left starts. */
+    startPaste(at?: Point) {
+      const f = clipboard.value;
+      if (!f) {
+        say('Nothing to paste');
+        return;
+      }
+      startPasteOf(f, at, false);
+    },
+    /** Moves the paste ghost by whole holes (touch drag, arrow keys). */
+    nudgePaste(ddx: number, ddy: number) {
+      const t = tool.value;
+      if (t.kind === 'pasting') tool.value = { ...t, dx: t.dx + ddx, dy: t.dy + ddy };
+    },
+    /** Drops the paste where its ghost is: one undoable edit (REQ-INT-023). */
+    placePaste(): boolean {
+      const t = tool.value;
+      if (t.kind !== 'pasting') return false;
+      const counts = new Map<string, number>();
+      for (const p of t.fragment.parts) counts.set(p.defId, (counts.get(p.defId) ?? 0) + 1);
+      for (const [defId, n] of counts) {
+        const l = left(defId);
+        if (l !== null && l < n) {
+          say('Not enough parts left for that');
+          return false;
+        }
+      }
+      if (t.fragment.wires.length && !wiresAllowed()) {
+        say('Wires are not part of this lesson');
+        return false;
+      }
+      const r = pasteItems(doc.value, catalog, t.fragment, t.dx, t.dy, reserved());
+      if (!r.ok) {
+        say(r.error.detail);
+        return false;
+      }
+      const inputs: Record<string, Record<string, InputValue>> = {};
+      for (const [from, to] of Object.entries(r.value.partIds)) {
+        const v = t.fragment.inputs[from];
+        if (v) inputs[to] = { ...v };
+      }
+      batch(() => {
+        history.value = commit(history.value, r.value.doc);
+        tool.value = { kind: 'select' };
+        setSelected({
+          parts: new Set(Object.values(r.value.partIds)),
+          wires: new Set(r.value.wireIds),
+          ends: new Set(),
+        });
+      });
+      if (Object.keys(inputs).length) options.onPaste?.(inputs);
+      did('place');
+      return true;
     },
 
     // ── Placing and wiring by tap/click ────────────────────────────────
     /** Placing tool: mouse hover shows a ghost. */
     hoverAt(at: Point | null) {
       const t = tool.value;
+      if (t.kind === 'pasting') {
+        if (at === null) return;
+        const c = centerOf(t.fragment);
+        const dx = Math.round(at.x - c.x);
+        const dy = Math.round(at.y - c.y);
+        if (dx !== t.dx || dy !== t.dy) tool.value = { ...t, dx, dy };
+        return;
+      }
       if (at === null) {
         hoverGhost.value = null;
         return;
@@ -781,7 +1089,20 @@ export function createEditor(
     },
 
     // ── Dragging ───────────────────────────────────────────────────────
-    beginDrag(target: DragTarget, at: Point) {
+    beginDrag(target0: DragTarget, at: Point) {
+      let target = target0;
+      const g = group.value;
+      if (
+        g &&
+        ((target.kind === 'part' && g.parts.has(target.partId)) ||
+          (target.kind === 'wire-middle' && g.wires.has(target.wireId)))
+      ) {
+        if (lockedIn(g) !== undefined) {
+          say(LOCKED_NOTICE);
+          return;
+        }
+        target = { kind: 'group' };
+      }
       // A locked battery's body may still move: that changes nothing in the circuit (REQ-LES-010).
       // So may a locked LED's dome be bent (REQ-LAY-006).
       const bodyOnly =
@@ -832,6 +1153,12 @@ export function createEditor(
           meter.value = { ...meter.value, [d.probeDrop.color]: d.probeDrop.hole };
           return;
         }
+        if (d.target.kind === 'area') {
+          const pts = d.ghost?.kind === 'area' ? d.ghost.points : [];
+          if (pts.length >= 3) editor.selectArea(pts, d.target.add);
+          else if (!d.target.add) setSelected(emptySet());
+          return;
+        }
         if (d.target.kind === 'new-part' && d.firstLeg) {
           tool.value = { kind: 'placing', defId: d.target.defId, rotation: 0, first: d.firstLeg };
           selection.value = null;
@@ -873,6 +1200,21 @@ export function createEditor(
       return { rotate: !!def && rotatable(def), flip: !!def && flippable(def) };
     },
     deleteSelected() {
+      const g = group.value;
+      if (g) {
+        if (lockedIn(g) !== undefined) {
+          say(LOCKED_NOTICE);
+          return;
+        }
+        batch(() => {
+          const next = deleteItems(doc.value, g);
+          if (next !== doc.value) history.value = commit(history.value, next);
+          setSelected({ parts: new Set(), wires: new Set(), ends: g.ends });
+          did('delete');
+          menu.value = null;
+        });
+        return;
+      }
       const s = selection.value;
       if (!s || refuseLocked(s.id)) return;
       batch(() => {
@@ -897,6 +1239,20 @@ export function createEditor(
         menu.value = null;
       });
       return r.value.partId;
+    },
+    /** Replaces every listed (damaged) part in one undoable edit (REQ-SBX-003). */
+    repairAll(ids: readonly string[]): Record<string, string> {
+      const { doc: next, replaced } = replaceParts(doc.value, ids, reserved());
+      if (Object.keys(replaced).length === 0) return replaced;
+      batch(() => {
+        history.value = commit(history.value, next);
+        const s = selection.value;
+        if (s?.kind === 'part' && replaced[s.id])
+          selection.value = { kind: 'part', id: replaced[s.id] as string };
+        if (group.value) group.value = null;
+        menu.value = null;
+      });
+      return replaced;
     },
     setVariant(partId: string, defId: string) {
       if (refuseLocked(partId)) return;
@@ -948,6 +1304,10 @@ export function createEditor(
     setMeterMode(mode: MeterMode) {
       meter.value = { ...meter.value, mode };
     },
+    /** The whole meter setup at once: a loaded circuit's (REQ-SAVE-001). */
+    setMeter(m: MeterState) {
+      meter.value = { mode: m.mode, red: m.red, black: m.black };
+    },
     setProbe(color: 'red' | 'black', hole: HoleKey | null) {
       meter.value = { ...meter.value, [color]: hole };
     },
@@ -963,7 +1323,11 @@ export function createEditor(
     openMenu(m: MenuState | null) {
       batch(() => {
         menu.value = m;
-        if (m) selection.value = { kind: m.target.kind, id: m.target.id };
+        // A menu on one of several selected items acts on all of them (REQ-INT-022).
+        const g = group.value;
+        const inGroup =
+          !!m && !!g && (m.target.kind === 'part' ? g.parts : g.wires).has(m.target.id);
+        if (m && !inGroup) selection.value = { kind: m.target.kind, id: m.target.id };
       });
     },
   };

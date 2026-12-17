@@ -14,6 +14,9 @@ import { createEditor, type Allowance } from './editor.ts';
 import { createLessonSession, type LessonSession } from './lessonSession.ts';
 import { lessonContent, type LessonContent } from './lessonContent.ts';
 import { createSimBridge } from './simBridge.ts';
+import { createCircuitLibrary } from './circuits.ts';
+import { isShareFragment, linkFor, openFragment } from './shareLink.ts';
+import type { SaveFileV2 } from '../save/format.ts';
 import type { DetectedInput } from '../interact/wheel.ts';
 import { lessonFrame } from '../lessons/frame.ts';
 import { defaultBody, pinPoints } from '../circuit/placement.ts';
@@ -24,6 +27,7 @@ import {
   panBy,
   resize,
   reveal,
+  toBoard,
   sceneBounds,
   zoomAt,
   type Rect,
@@ -33,7 +37,7 @@ import {
 
 /** localStorage key remembering that the controls tip was dismissed (REQ-BB-019). */
 export const TIP_DISMISSED_KEY = 'bbl.tip.controls.dismissed';
-export type PanelName = 'settings' | 'help';
+export type PanelName = 'settings' | 'help' | 'circuits';
 /** localStorage key for the sound mute setting (REQ-INS-009). */
 export const MUTED_KEY = 'bbl.sound.muted';
 /** localStorage key for the permanent-damage setting; '0' = off (REQ-FAIL-016). */
@@ -84,6 +88,11 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     bodyRects: (d) => [...bodyRectsOf(d, catalog).values()].flat(),
     bodySideFor: (d, defId, points) => sideWithRoom(d, catalog, defId, points),
     domeAt: (part) => domeAt(part, catalog),
+    bodyRectsByPart: (d) => bodyRectsOf(d, catalog),
+    onPaste: (inputs) => {
+      for (const [id, values] of Object.entries(inputs))
+        for (const [key, value] of Object.entries(values)) sim.setInput(id, key, value);
+    },
   });
   const host = options.host ?? createSimHost(() => createInlineWorker(createEngine(catalog)));
   const sim = createSimBridge({
@@ -94,6 +103,32 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     say: editor.say,
     generation: editor.generation,
     damageEnabled: storage?.getItem(DAMAGE_ENABLED_KEY) !== '0',
+  });
+  // The Sandbox's circuits (REQ-SAVE-001…003). `screenKind` follows the session's screen.
+  const screenKind = signal<'list' | 'sandbox' | 'lesson'>('list');
+  const circuits = createCircuitLibrary({
+    storage,
+    catalog,
+    ...(options.clock
+      ? {
+          now: () => options.clock!.now(),
+          setTimeout: (f: () => void, ms: number) => options.clock!.setTimeout(f, ms),
+        }
+      : {}),
+    content: () => ({
+      doc: editor.doc.peek(),
+      inputs: sim.inputs.peek(),
+      meter: { ...editor.meterConfig.peek() },
+    }),
+    changes: computed(() => [editor.doc.value, sim.inputs.value, editor.meterConfig.value]),
+    load: (c) =>
+      batch(() => {
+        sim.setRunning(false);
+        editor.resetDocument(c.doc);
+        editor.setMeter(c.meter);
+        sim.setInputs(c.inputs);
+      }),
+    active: computed(() => screenKind.value === 'sandbox'),
   });
   const content = options.lessons ?? lessonContent();
   /** Holes highlighted right now, for point steps (kept in step with highlightedHoles). */
@@ -111,8 +146,21 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     shown,
     clock: options.clock ?? systemClock,
     reveal: (points) => revealHoles(points),
+    sandbox: { open: () => circuits.openSandbox(), leave: () => circuits.saveNow() },
   });
   session = lessons;
+  /** The middle of what the board area shows, in board units. */
+  const viewCenter = () => toBoard(viewport.peek(), { x: area.peek().w / 2, y: area.peek().h / 2 });
+  /** A shared link opened at start-up, waiting for the player's answer (REQ-SAVE-008). */
+  const incoming = signal<{ ok: true; file: SaveFileV2 } | { ok: false; message: string } | null>(
+    null,
+  );
+  const damagedParts = computed(() =>
+    Object.keys(sim.damage.value).filter((id) => editor.doc.value.parts[id]),
+  );
+  effect(() => {
+    screenKind.value = lessons.screen.value.kind;
+  });
   const muted = signal(storage?.getItem(MUTED_KEY) === '1');
   /** Latest pointer position in board-area pixels during a drag (magnifier). */
   /** 'phone' below 600 px of shell width (design §10). */
@@ -222,6 +270,32 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     /** Pushbuttons latched down by a double press (REQ-INS-004); see `interact/actuate.ts`. */
     latched: signal<ReadonlySet<string>>(new Set()),
     lessons,
+    circuits,
+    incoming,
+    /** Reads a `#c…` fragment; true when it was one (the caller then clears the hash). */
+    async openLink(hash: string): Promise<boolean> {
+      if (!isShareFragment(hash)) return false;
+      const r = await openFragment(hash, catalog);
+      incoming.value = r.ok ? { ok: true, file: r.value } : { ok: false, message: r.error.message };
+      return true;
+    },
+    /** Open: adds the shared circuit to the library and shows it in the Sandbox. */
+    acceptIncoming() {
+      const v = incoming.peek();
+      incoming.value = null;
+      if (!v?.ok) return;
+      lessons.openSandbox();
+      circuits.add(v.file);
+    },
+    dismissIncoming() {
+      incoming.value = null;
+    },
+    /** The open circuit's share link, or why there isn't one (REQ-SAVE-008). */
+    async shareLink(base: string) {
+      const f = circuits.currentFile();
+      if (!f) return null;
+      return linkFor(f, catalog, base);
+    },
     muted,
     pointer,
     layout,
@@ -247,6 +321,28 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
       }
       return id;
     },
+    /** Damaged parts still on the board (REQ-SBX-003). */
+    damagedParts,
+    /** Repair all: replaces every damaged part in one undoable edit; stops a running simulation
+     * first, as Replace does (REQ-SBX-003, REQ-FAIL-015). Returns the new ids. */
+    repairAll(): string[] {
+      const ids = damagedParts.peek();
+      if (ids.length === 0) return [];
+      if (sim.running.peek()) sim.setRunning(false);
+      const replaced = editor.repairAll(ids);
+      for (const [old, id] of Object.entries(replaced)) {
+        sim.dropFailures(old);
+        lessons.partReplaced(old, id);
+      }
+      return Object.values(replaced);
+    },
+    /** Copy, cut and duplicate carry switch states (REQ-INT-023). */
+    copy: () => editor.copy(sim.inputs.peek()),
+    cut: () => editor.cut(sim.inputs.peek()),
+    duplicate: (at?: { x: number; y: number }) =>
+      editor.duplicate(sim.inputs.peek(), at ?? viewCenter()),
+    /** Paste mode, the ghost starting in the middle of the view (REQ-INT-023). */
+    startPaste: (at?: { x: number; y: number }) => editor.startPaste(at ?? viewCenter()),
     setMuted(on: boolean) {
       muted.value = on;
       storage?.setItem(MUTED_KEY, on ? '1' : '0');

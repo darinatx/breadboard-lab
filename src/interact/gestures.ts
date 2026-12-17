@@ -24,12 +24,15 @@ export type Target =
   | { kind: 'hole'; key: HoleKey }
   | { kind: 'empty' };
 
-export type ToolKind = 'select' | 'placing' | 'wiring';
+export type ToolKind = 'select' | 'placing' | 'wiring' | 'selecting' | 'pasting';
 
 /** Item targets that a drag moves (an unselected wire's line pans instead). */
 export type ItemTarget = Extract<Target, { kind: 'part' | 'wire' | 'probe' }>;
 
 export type PointerKind = 'mouse' | 'touch';
+
+/** An area being drawn: a Shift-drag rectangle or a Select-mode lasso (REQ-INT-021). */
+export type AreaTarget = { kind: 'area'; shape: 'box' | 'lasso'; add: boolean };
 
 export type GestureEvent =
   | {
@@ -40,6 +43,8 @@ export type GestureEvent =
       y: number;
       t: number;
       buttons: number;
+      /** Shift, Cmd or Ctrl held: add to the selection (REQ-INT-021). */
+      mod?: boolean;
     }
   | { type: 'leave' }
   | ({ type: 'wheel'; x: number; y: number } & WheelInput)
@@ -56,7 +61,7 @@ export type Effect =
   // Phase 3 editing effects; points are in board-area pixels.
   | {
       type: 'beginDrag';
-      target: ItemTarget | { kind: 'new-wire'; from: HoleKey };
+      target: ItemTarget | { kind: 'new-wire'; from: HoleKey } | AreaTarget | { kind: 'paste' };
       p: Point;
       pointer: PointerKind;
     }
@@ -64,6 +69,8 @@ export type Effect =
   | { type: 'endDrag' }
   | { type: 'cancelDrag' }
   | { type: 'tapItem'; target: ItemTarget; p: Point; double: boolean }
+  /** Add or remove one item from the selection (REQ-INT-021). */
+  | { type: 'toggleItem'; target: ItemTarget }
   | { type: 'tapBoard'; p: Point; pointer: PointerKind }
   | { type: 'hoverPoint'; p: Point | null }
   | { type: 'contextMenu'; target: ItemTarget; p: Point }
@@ -107,8 +114,20 @@ type Mode =
       pointer: PointerKind;
       target: ItemTarget;
       start: Point & { t: number };
+      /** A modifier was held: a click toggles the item instead (REQ-INT-021). */
+      toggle?: boolean;
     }
   | { kind: 'draggingItem'; id: number; pointer: PointerKind }
+  /** An area press, or a touch drag of the paste ghost, until it moves past the slop. */
+  | {
+      kind: 'areaPress';
+      id: number;
+      pointer: PointerKind;
+      target: AreaTarget | { kind: 'paste' };
+      item: ItemTarget | null;
+      start: Point & { t: number };
+      moved: boolean;
+    }
   | { kind: 'actuating'; id: number; partId: string; then: 'release' | 'latch' | 'unlatch' }
   | {
       kind: 'wiringPress';
@@ -240,7 +259,34 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
         const target = targetOf(ctx, p);
         const touchFx: Effect[] =
           e.pointer === 'touch' ? [{ type: 'detectedInput', input: 'touch' }] : [];
-        if (target.kind === 'part' && target.region === 'actuator' && tool !== 'wiring') {
+        // Select mode, a Shift-drag on empty board, and a touch drag in paste mode (Phase 6).
+        const area: AreaTarget | { kind: 'paste' } | null =
+          tool === 'selecting'
+            ? { kind: 'area', shape: e.pointer === 'mouse' ? 'box' : 'lasso', add: true }
+            : tool === 'pasting' && e.pointer !== 'mouse'
+              ? { kind: 'paste' }
+              : tool === 'select' && e.mod && e.pointer === 'mouse' && !isItem(target)
+                ? { kind: 'area', shape: 'box', add: true }
+                : null;
+        if (area) {
+          return out(
+            {
+              kind: 'areaPress',
+              id: e.id,
+              pointer: e.pointer,
+              target: area,
+              item: isItem(target) && target.kind !== 'probe' ? target : null,
+              start: { ...p, t: e.t },
+              moved: false,
+            },
+            [...touchFx, { type: 'setHover', hole: null }],
+          );
+        }
+        if (
+          target.kind === 'part' &&
+          target.region === 'actuator' &&
+          (tool === 'select' || tool === 'placing')
+        ) {
           const partId = target.id;
           if (ctx.latched?.(partId))
             return out({ kind: 'actuating', id: e.id, partId, then: 'unlatch' }, touchFx);
@@ -266,7 +312,14 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
         }
         if (tool === 'select' && isItem(target)) {
           return out(
-            { kind: 'pressingItem', id: e.id, pointer: e.pointer, target, start: { ...p, t: e.t } },
+            {
+              kind: 'pressingItem',
+              id: e.id,
+              pointer: e.pointer,
+              target,
+              start: { ...p, t: e.t },
+              ...(e.mod && target.kind !== 'probe' ? { toggle: true } : {}),
+            },
             [
               ...touchFx,
               { type: 'setHover', hole: null },
@@ -281,7 +334,12 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
           { type: 'setHover', hole: null },
         ]);
       }
-      if (m.kind === 'pressingItem' || m.kind === 'draggingItem' || m.kind === 'wiringPress') {
+      if (
+        m.kind === 'pressingItem' ||
+        m.kind === 'draggingItem' ||
+        m.kind === 'wiringPress' ||
+        m.kind === 'areaPress'
+      ) {
         // Second finger: abandon the edit and pinch (REQ-MOB-002).
         const a: Finger = { id: m.id, start: p, cur: p };
         return out(
@@ -313,7 +371,10 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
         if (e.pointer !== 'mouse' || e.buttons !== 0) return out(m);
         const tool = ctx.tool ?? 'select';
         return out(m, [
-          { type: 'setHover', hole: tool === 'placing' ? null : ctx.hitTest(p) },
+          {
+            type: 'setHover',
+            hole: tool === 'placing' || tool === 'pasting' ? null : ctx.hitTest(p),
+          },
           ...(tool === 'select' ? [] : [{ type: 'hoverPoint', p } as Effect]),
         ]);
       }
@@ -350,6 +411,21 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
       }
       if (m.kind === 'draggingItem' && e.id === m.id) {
         return out(m, [{ type: 'updateDrag', p, pointer: m.pointer }]);
+      }
+      if (m.kind === 'areaPress' && e.id === m.id) {
+        // Areas and the paste ghost follow the pointer itself: no touch offset.
+        if (m.moved) return out(m, [{ type: 'updateDrag', p, pointer: 'mouse' }]);
+        if (dist(p, m.start) <= (m.pointer === 'mouse' ? MOUSE_SLOP_PX : MOVE_SLOP_PX))
+          return out(m);
+        return out({ ...m, moved: true }, [
+          {
+            type: 'beginDrag',
+            target: m.target,
+            p: { x: m.start.x, y: m.start.y },
+            pointer: 'mouse',
+          },
+          { type: 'updateDrag', p, pointer: 'mouse' },
+        ]);
       }
       if (m.kind === 'wiringPress' && e.id === m.id) {
         if (!m.moved) {
@@ -426,8 +502,24 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
           e.type === 'up' ? { type: 'endDrag' } : { type: 'cancelDrag' },
         ]);
       }
+      if (m.kind === 'areaPress' && e.id === m.id) {
+        if (m.moved)
+          return out({ kind: 'idle' }, [
+            e.type === 'up' ? { type: 'endDrag' } : { type: 'cancelDrag' },
+          ]);
+        if (e.type === 'up' && m.item && m.target.kind === 'area')
+          return out({ kind: 'idle' }, [{ type: 'toggleItem', target: m.item }]);
+        if (e.type === 'up' && m.target.kind === 'area' && m.pointer === 'mouse' && !m.item)
+          return out({ kind: 'idle' }, [{ type: 'tapBoard', p, pointer: 'mouse' }]);
+        return out({ kind: 'idle' });
+      }
       if (m.kind === 'pressingItem' && e.id === m.id) {
         if (e.type === 'cancel') return out({ kind: 'idle' }, [{ type: 'cancelTimer' }]);
+        if (m.toggle)
+          return out({ kind: 'idle' }, [
+            { type: 'cancelTimer' },
+            { type: 'toggleItem', target: m.target },
+          ]);
         const key = targetKey(m.target);
         const t = s.lastItemTap;
         const double =
@@ -485,7 +577,8 @@ export function reset(s: GestureState): StepResult {
     effects: [
       { type: 'cancelTimer' },
       { type: 'setHover', hole: null },
-      ...(s.mode.kind === 'draggingItem' || (s.mode.kind === 'wiringPress' && s.mode.moved)
+      ...(s.mode.kind === 'draggingItem' ||
+      ((s.mode.kind === 'wiringPress' || s.mode.kind === 'areaPress') && s.mode.moved)
         ? [{ type: 'cancelDrag' } as Effect]
         : []),
       ...(s.mode.kind === 'actuating' && s.mode.then !== 'unlatch'

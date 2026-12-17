@@ -226,3 +226,81 @@ describe('editing gestures', () => {
     expect(h.types()).not.toContain('beginDrag');
   });
 });
+
+describe('several items (Phase 6 design §5.5–5.7)', () => {
+  const mod = (h: ReturnType<typeof harness>, type: 'down' | 'up', x: number, t: number) =>
+    h.send({
+      type,
+      id: 1,
+      pointer: 'mouse',
+      x,
+      y: 50,
+      t,
+      buttons: type === 'up' ? 0 : 1,
+      mod: true,
+    });
+
+  it('REQ-INT-021: Shift-click on an item toggles it instead of selecting only it', () => {
+    const h = harness('select');
+    mod(h, 'down', 50, 0);
+    mod(h, 'up', 50, 50);
+    expect(h.types()).toContain('toggleItem');
+    expect(h.types()).not.toContain('tapItem');
+  });
+
+  it('REQ-INT-021: Shift-drag on empty board draws a rectangle', () => {
+    const h = harness('select');
+    mod(h, 'down', 400, 0);
+    h.send({ type: 'move', id: 1, pointer: 'mouse', x: 450, y: 90, t: 20, buttons: 1, mod: true });
+    mod(h, 'up', 450, 40);
+    const begin = h.log.find((e) => e.type === 'beginDrag');
+    expect(begin).toMatchObject({ target: { kind: 'area', shape: 'box', add: true } });
+    expect(h.types()).toContain('endDrag');
+    expect(h.types()).not.toContain('setViewport');
+  });
+
+  it('REQ-INT-021: in Select mode a finger drag draws a lasso and a tap toggles the item', () => {
+    const h = harness('selecting');
+    h.ev('down', 400, 50, 0);
+    h.ev('move', 420, 90, 20);
+    h.ev('move', 460, 120, 40);
+    h.ev('up', 460, 120, 60);
+    expect(h.log.find((e) => e.type === 'beginDrag')).toMatchObject({
+      target: { kind: 'area', shape: 'lasso' },
+    });
+    expect(h.types().filter((t) => t === 'updateDrag').length).toBeGreaterThanOrEqual(2);
+    const t = harness('selecting');
+    t.ev('down', 50, 50, 0);
+    t.ev('up', 50, 50, 40);
+    expect(t.log.find((e) => e.type === 'toggleItem')).toMatchObject({ target: { id: 'R1' } });
+    expect(t.types()).not.toContain('actuator');
+  });
+
+  it('REQ-INT-021: two fingers in Select mode still pinch instead of drawing', () => {
+    const h = harness('selecting');
+    h.ev('down', 400, 50, 0, 'touch', 1);
+    h.ev('down', 500, 50, 10, 'touch', 2);
+    h.ev('move', 520, 50, 30, 'touch', 2);
+    expect(h.types()).toContain('setViewport');
+    expect(h.types()).not.toContain('beginDrag');
+  });
+
+  it('REQ-INT-023: in paste mode a finger drag moves the ghost and a tap does not drop it', () => {
+    const h = harness('pasting');
+    h.ev('down', 400, 50, 0);
+    h.ev('move', 440, 50, 20);
+    h.ev('up', 440, 50, 40);
+    expect(h.log.find((e) => e.type === 'beginDrag')).toMatchObject({ target: { kind: 'paste' } });
+    const t = harness('pasting');
+    t.ev('down', 400, 50, 0);
+    t.ev('up', 400, 50, 40);
+    expect(t.types()).not.toContain('tapBoard');
+  });
+
+  it('REQ-INT-023: in paste mode a mouse click drops the paste', () => {
+    const h = harness('pasting');
+    h.ev('down', 400, 50, 0, 'mouse');
+    h.ev('up', 400, 50, 40, 'mouse');
+    expect(h.types()).toContain('tapBoard');
+  });
+});

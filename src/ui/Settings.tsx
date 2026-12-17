@@ -10,8 +10,13 @@ import { helpSections } from './help.ts';
 import { useState } from 'preact/hooks';
 import { Keycap, Panel, Section, SettingActionRow, SettingRow } from './kit/kit.tsx';
 import { ConfirmDialog } from './lesson/ConfirmDialog.tsx';
+import { CircuitsActions, CircuitsList } from './Circuits.tsx';
 
-const TITLES: Record<PanelName, string> = { settings: 'Settings', help: 'Help' };
+const TITLES: Record<PanelName, string> = {
+  settings: 'Settings',
+  help: 'Help',
+  circuits: 'My circuits',
+};
 
 export function SettingsContent(props: { store: AppStore }) {
   const { store } = props;
@@ -109,7 +114,7 @@ export function PanelHost(props: { store: AppStore; phone: boolean }) {
     if (!name) return;
     const outside = (ev: PointerEvent) => {
       const t = ev.target as Element | null;
-      if (ref.current?.contains(t) || t?.closest?.('[data-panel-trigger]')) return;
+      if (ref.current?.contains(t) || t?.closest?.('[data-panel-trigger], .dialog-scrim')) return;
       // A phone sheet stays until closed: the board under it is being worked on.
       if (!phone) close();
     };
@@ -125,10 +130,22 @@ export function PanelHost(props: { store: AppStore; phone: boolean }) {
   if (!name) return null;
   const title = TITLES[name];
   const body =
-    name === 'settings' ? <SettingsContent store={store} /> : <HelpContent store={store} />;
+    name === 'settings' ? (
+      <SettingsContent store={store} />
+    ) : name === 'circuits' ? (
+      <CircuitsList store={store} />
+    ) : (
+      <HelpContent store={store} />
+    );
   return (
     <div ref={ref} class={phone ? 'panel-sheet' : 'panel-float'} data-testid={`panel-${name}`}>
-      <Panel title={title} onClose={close} class={`panel--${name}`} role="dialog">
+      <Panel
+        title={title}
+        onClose={close}
+        class={`panel--${name}`}
+        role="dialog"
+        {...(name === 'circuits' ? { actions: <CircuitsActions store={store} /> } : {})}
+      >
         {body}
       </Panel>
     </div>

@@ -87,7 +87,11 @@ export function BoardSvg(props: { store: AppStore }) {
     focus: <FocusLayer key="focus" store={store} doc={doc} focus={focus} />,
     probes: <ProbesLayer key="probes" store={store} />,
     ghost: (
-      <GhostLayer key="ghost" store={store} ghost={drag?.ghost ?? store.editor.hoverGhost.value} />
+      <GhostLayer
+        key="ghost"
+        store={store}
+        ghost={drag?.ghost ?? store.editor.pasteGhost.value ?? store.editor.hoverGhost.value}
+      />
     ),
   };
   return (

@@ -25,7 +25,11 @@ export function Dialog(props: {
   const titleId = `dialog-${props.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('.dialog__actions .button--primary');
+    // A disabled primary (Share while its link is made) can't take focus: use the dialog itself,
+    // so Escape and Tab still work.
+    const first = ref.current?.querySelector<HTMLElement>(
+      '.dialog__actions .button--primary:not([disabled])',
+    );
     // No scroll: a dialog taller than the window opens at its title, not at its buttons.
     (first ?? ref.current)?.focus({ preventScroll: true });
     return () => opener?.focus?.();

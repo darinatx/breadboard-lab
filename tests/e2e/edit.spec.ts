@@ -88,7 +88,7 @@ test('REQ-INT-009, REQ-INT-010, REQ-INT-015, REQ-INT-017: rotate, delete, undo a
   await expect.poll(async () => (await firstPart(page))?.rotation).toBe(0);
 });
 
-test('REQ-INT-011, REQ-UI-007: long-press or right-click opens a menu sized to the pointer, with shortcuts; Delete works', async ({
+test('REQ-INT-011, REQ-UI-007, REQ-INT-023: long-press or right-click opens a menu sized to the pointer, with shortcuts; Delete works', async ({
   page,
 }) => {
   await openApp(page);
@@ -104,8 +104,16 @@ test('REQ-INT-011, REQ-UI-007: long-press or right-click opens a menu sized to t
     expect(box?.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
     if (!touch) expect(box?.height).toBeLessThan(44);
   }
-  // A resistor has no polarity and two legs: neither Rotate nor Flip.
-  await expect(menu.getByRole('menuitem')).toHaveText(['DeleteDel', 'Inspect']);
+  // A resistor has no polarity and two legs: neither Rotate nor Flip. Copy, Cut and Duplicate
+  // come first (REQ-INT-023), then Select several (REQ-INT-021).
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    /^Copy(⌘|Ctrl)C$/,
+    /^Cut(⌘|Ctrl)X$/,
+    /^Duplicate(⌘|Ctrl)D$/,
+    'DeleteDel',
+    'Inspect',
+    'Select several',
+  ]);
   await expect(menu.getByRole('menuitem', { name: 'Delete' }).locator('kbd')).toHaveText('Del');
   await press(page, menu.getByRole('menuitem', { name: 'Delete' }));
   await expect(menu).toHaveCount(0);

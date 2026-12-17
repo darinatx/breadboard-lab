@@ -84,6 +84,12 @@ export function handleEditKey(k: KeyLike, store: AppStore): boolean {
   if (mod && !k.altKey) {
     if (key === 'z' && !k.shiftKey) return (e.undo(), true);
     if ((key === 'z' && k.shiftKey) || (key === 'y' && k.ctrlKey)) return (e.redo(), true);
+    // Several items (REQ-INT-021, 023).
+    if (key === 'a') return (e.selectAll(), true);
+    if (key === 'c') return store.copy();
+    if (key === 'x') return (store.cut(), true);
+    if (key === 'v') return (store.startPaste(), true);
+    if (key === 'd') return (store.duplicate(), true);
     return false;
   }
   if (k.altKey) return false;
@@ -96,7 +102,7 @@ export function handleEditKey(k: KeyLike, store: AppStore): boolean {
       return true;
     case 'Delete':
     case 'Backspace':
-      if (!e.selection.value) return false;
+      if (!e.selection.value && !e.group.value) return false;
       e.deleteSelected();
       return true;
     case 'w':
@@ -114,6 +120,7 @@ export function handleEditKey(k: KeyLike, store: AppStore): boolean {
       e.cancel();
       return true;
     case 'Enter':
+      if (e.tool.value.kind === 'pasting') return e.placePaste();
       // Placing a two-leg part: the usual layout from the first leg (REQ-INT-004).
       return e.placeDefault();
     case ' ':

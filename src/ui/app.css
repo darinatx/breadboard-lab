@@ -1247,6 +1247,7 @@ button {
 }
 .inspector__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 .inspector__empty {
@@ -1529,7 +1530,7 @@ button {
 }
 /* Narrow desktops: header tool buttons put the label under the icon, as on the phone toolbar,
    so "press Wire" in a lesson always names something on screen. */
-@container shell (max-width: 1099px) {
+@container shell (max-width: 1439px) {
   .bar .bar__tools .button {
     flex-direction: column;
     justify-content: center;
@@ -1580,6 +1581,18 @@ button {
   }
   .bar .bar__tools,
   .bar .bar__group {
+    gap: var(--space-1);
+  }
+  .bar {
+    gap: var(--space-1);
+    padding-left: max(var(--space-2), env(safe-area-inset-left));
+    padding-right: max(var(--space-2), env(safe-area-inset-right));
+  }
+  .bar .bar__group + .bar__group {
+    padding-left: var(--space-1);
+  }
+  /* Room to spare: Linux fonts run a little wider than the Mac's. */
+  .bar .bar__actions {
     gap: var(--space-1);
   }
 }
@@ -2600,5 +2613,220 @@ button {
     left: var(--space-2);
     top: var(--space-2);
     max-width: calc(100% - 76px);
+  }
+}
+
+/* ── Phase 6: selection area, Circuit menu, My circuits, Text field, Toast ── */
+.selection-area {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.selection-bar__count {
+  flex: none;
+  align-self: center;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.circuit-menu {
+  position: relative;
+  flex: 0 1 auto;
+  /* The name gives way to the tools, but never below about ten characters. */
+  min-width: calc(var(--touch) * 3);
+}
+.bar__tools .button__text {
+  white-space: nowrap;
+}
+.circuit-menu__button {
+  gap: var(--space-1);
+  max-width: 100%;
+  padding-left: var(--space-2);
+}
+.circuit-menu__button .bar__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.circuit-menu__menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+}
+.menu--sheet {
+  position: fixed;
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-width: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  box-shadow: var(--shadow-up);
+}
+.circuits__note {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.circuits__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.circuits__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.circuits__row > .list-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.circuits__more {
+  flex: none;
+}
+.circuits__menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+}
+.panel--circuits {
+  width: min(var(--dialog-w), calc(100vw - var(--space-5)));
+}
+.text-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.text-field__label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.text-field__input {
+  width: 100%;
+  min-height: var(--touch-fine);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-md);
+}
+.text-field__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.text-field__note {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+@media (pointer: coarse) {
+  .text-field__input {
+    min-height: var(--touch);
+  }
+}
+.toast-region {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-4);
+  transform: translateX(-50%);
+  z-index: 45; /* above a panel or sheet: Undo must stay reachable */
+  width: max-content;
+  max-width: calc(100% - var(--space-5));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+  font-size: var(--text-sm);
+}
+.toast__text {
+  padding: var(--space-2) 0;
+}
+/* Selection toolbar: a group's floating actions (guidelines Selection toolbar). */
+.selection-toolbar {
+  position: absolute;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+.selection-toolbar__count {
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.selection-toolbar__sep {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-1) 0;
+  background: var(--line);
+}
+.selection-toolbar__button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-fine);
+  min-height: var(--touch-fine);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.selection-toolbar__button:hover {
+  background: var(--surface-2);
+}
+.selection-toolbar__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.selection-toolbar__button--danger:hover,
+.selection-toolbar__button--danger:focus-visible {
+  color: var(--danger);
+}
+.selection-toolbar--touch {
+  gap: 0;
+}
+.selection-toolbar--touch .selection-toolbar__count {
+  padding: 0 var(--space-1);
+}
+.selection-toolbar--touch .selection-toolbar__button {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 var(--space-1);
+}
+.selection-toolbar__text {
+  font-size: var(--text-xs);
+  line-height: 1.1;
+}
+.menu__value {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+@container shell (max-width: 1099px) {
+  /* The circuit's name gives way to the tools down to its chevron. */
+  .circuit-menu {
+    min-width: var(--touch);
   }
 }

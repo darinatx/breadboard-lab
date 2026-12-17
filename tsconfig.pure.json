@@ -14,6 +14,7 @@
     "src/sim",
     "src/mcu",
     "src/lessons",
+    "src/save",
     "src/parts/*/def.ts",
     "src/parts/*/model.ts"
   ],
