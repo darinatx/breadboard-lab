@@ -16,7 +16,7 @@ import {
 import type { Damage, PartReading } from '../sim/snapshot.ts';
 import { limitRows, pinShort, ratingTiles, si, type LimitRow } from './format.ts';
 import { ValueMenu } from './ValueMenu.tsx';
-import { shownValue } from './inspectorValues.ts';
+import { heatShown, shownValue } from './inspectorValues.ts';
 import { PartActionButton } from './controls.tsx';
 
 export function Inspector(props: { store: AppStore; onClose?: (() => void) | undefined }) {
@@ -107,6 +107,9 @@ function PartInspector(props: { store: AppStore; id: string; onClose?: (() => vo
   const ratings = ratingsOf(def, variant);
   const damage = store.sim.damage.value[id];
   const live = !damage && !status && reading;
+  // Out of its circuit, a hot part still cools: keep its heat bar (REQ-INS-011).
+  const cooling = heatShown(running, reading, !!damage);
+  const hasRatings = limitRows(ratings, { current: 0, power: 0, across: 0 }).length > 0;
   return (
     <div class="inspector" data-testid="inspector" data-inspect-part={id}>
       <Head
@@ -146,7 +149,10 @@ function PartInspector(props: { store: AppStore; id: string; onClose?: (() => vo
       {damage ? (
         <DamageNote store={store} id={id} effect={def.failure?.effect} />
       ) : status || !reading ? (
-        <RatingList ratings={ratings} />
+        <>
+          <RatingList ratings={ratings} />
+          {cooling !== null && hasRatings && <HeatBar heat={cooling} />}
+        </>
       ) : (
         <Readings
           ratings={ratings}
@@ -281,6 +287,25 @@ function Tile(props: {
 
 const SHORT = { digits: 3 } as const;
 
+/** The part's heat, from cool to failing (REQ-INS-011). */
+function HeatBar(props: { heat: number }) {
+  return (
+    <label class="heat">
+      <span class="heat__label">Heat</span>
+      <meter
+        class="heat__bar"
+        data-testid="heat"
+        min={0}
+        max={1}
+        low={0.5}
+        high={0.8}
+        optimum={0}
+        value={Math.min(props.heat, 1)}
+      />
+    </label>
+  );
+}
+
 /** Live readings as tiles, limits inside them, the heat bar and pin tiles (REQ-INS-010, 011). */
 function Readings(props: {
   ratings: Ratings;
@@ -322,21 +347,7 @@ function Readings(props: {
           limit={row('power')}
         />
       </div>
-      {rows.length > 0 && (
-        <label class="heat">
-          <span class="heat__label">Heat</span>
-          <meter
-            class="heat__bar"
-            data-testid="heat"
-            min={0}
-            max={1}
-            low={0.5}
-            high={0.8}
-            optimum={0}
-            value={Math.min(heat, 1)}
-          />
-        </label>
-      )}
+      {rows.length > 0 && <HeatBar heat={heat} />}
       <div class="tiles tiles--pins" aria-label="Pin voltages" role="group">
         {props.pins.map((p) => (
           <div class="tile tile--pin" key={p.id} data-pin={p.id} title={`Pin ${p.label}`}>

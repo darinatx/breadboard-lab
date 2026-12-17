@@ -9,6 +9,7 @@
 |---|---|---|
 | 2026-12-15 | Initial draft | Phase 4 requirements approved |
 | 2026-12-15 | Approved with open questions 1–5 as proposed; ADR-010 accepted. | Product owner |
+| 2026-12-16 | §11 Inspector: the heat bar stays while an unplugged or open-circuit part cools (REQ-INS-011). | Product owner, after Phase 6 |
 | 2026-12-15 | §9: new part ids skip damaged parts' ids (ids were reused after a delete, so a new part could inherit damage); the host delivers failure events from superseded snapshots too (`onFailures`); `resetDocument` bumps a generation that clears damage. | Found implementing T7 |
 | 2026-12-15 | §6: turning damage back on re-arms warned parts; a still-overloaded part fails at once (REQ-FAIL-016). | Product owner, Phase 4 exit demo |
 | 2026-12-15 | §11: damaged parts in the inspector show the damage as red status text with a one-line effect and a full-width Replace, not a boxed label beside the button. | Product owner, Phase 4 exit demo |
@@ -224,7 +225,7 @@ interface FailureEvent {
   - **Meter fuse:** "The meter was in amps mode with its probes across the battery. In amps mode the meter is almost a wire, so it shorted the battery. To measure current, put the meter in series: break the circuit and bridge the gap with the probes."
 - Numbers are formatted with `si(…, { digits: 2 })` so the card reads like speech; tests compare them with hand calculations (REQ-FAIL-014).
 
-**Inspector** (REQ-INS-011): running, each rated quantity sits in its reading tile (Phase 3 design §10): the value, then "of 20 mA" and a thin bar filled to the fraction of the limit, amber from 80% and red above 100%. Reverse voltage shows in the voltage tile when the part is reversed. Below the tiles, a `<meter>` heat bar labelled "Heat". Stopped: rating tiles, "Max current" over "20 mA" and "Max reverse" over "5 V". Damaged: the damage kind ("Burned out", "Overheated", "Blown") in red on the second row where the state goes, a muted line saying what it does to the circuit (from the part's failure effect: open, "It no longer conducts, so the circuit is open here."; scaled, "It still works, but not as well as before."), and a full-width **Replace** button, instead of live values. Batteries also show "Charge 97%".
+**Inspector** (REQ-INS-011): running, each rated quantity sits in its reading tile (Phase 3 design §10): the value, then "of 20 mA" and a thin bar filled to the fraction of the limit, amber from 80% and red above 100%. Reverse voltage shows in the voltage tile when the part is reversed. Below the tiles, a `<meter>` heat bar labelled "Heat". Running but not plugged in or not in a complete circuit, the rating tiles show as when stopped, and the heat bar stays under them while the part's heat is above 0 (it cools there, REQ-FAIL-002). Stopped: rating tiles, "Max current" over "20 mA" and "Max reverse" over "5 V". Damaged: the damage kind ("Burned out", "Overheated", "Blown") in red on the second row where the state goes, a muted line saying what it does to the circuit (from the part's failure effect: open, "It no longer conducts, so the circuit is open here."; scaled, "It still works, but not as well as before."), and a full-width **Replace** button, instead of live values. Batteries also show "Charge 97%".
 
 **Replace** also appears in the context menu and the phone selection bar when the selected part is damaged.
 
