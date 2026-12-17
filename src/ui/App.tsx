@@ -21,7 +21,9 @@ import {
 import { CircuitDialogs, CircuitMenu, importFile } from './Circuits.tsx';
 import { HoleReadout } from './HoleReadout.tsx';
 import { Inspector } from './Inspector.tsx';
-import { inspectorSide } from './inspectorSide.ts';
+import { inspectorSide, type Box } from './inspectorSide.ts';
+import { groupBoardBox, screenBox } from './selectionToolbar.ts';
+import { bodyRectsOf } from '../render/layout.ts';
 import { Multimeter } from './Multimeter.tsx';
 import { placingText } from './placingText.ts';
 import { PartsBin } from './PartsBin.tsx';
@@ -108,6 +110,9 @@ function Workbench(props: { store: AppStore }) {
 
   const phone = store.layout.value === 'phone';
   const sel = store.editor.selection.value;
+  // A group shows in the inspector too (REQ-INS-012); `sel` is null then.
+  const group = store.editor.group.value;
+  const inspecting = sel !== null || group !== null;
   const inspectorRef = useRef<HTMLElement>(null);
   const [side, setSide] = useState<'left' | 'right'>('right');
   const [leftX, setLeftX] = useState(12);
@@ -156,7 +161,7 @@ function Workbench(props: { store: AppStore }) {
     const aside = inspectorRef.current;
     const area = areaRef.current;
     const shell = aside?.offsetParent;
-    if (!sel || dragging || !aside || !area || !(shell instanceof HTMLElement)) return;
+    if (!inspecting || dragging || !aside || !area || !(shell instanceof HTMLElement)) return;
     const sh = shell.getBoundingClientRect();
     const a = area.getBoundingClientRect();
     const w = aside.offsetWidth;
@@ -165,12 +170,28 @@ function Workbench(props: { store: AppStore }) {
     // The board area's right edge: a docked lesson panel sits beyond it.
     const right = { left: a.right - 12 - w, right: a.right - 12, top, bottom };
     const left = { left: a.left + 12, right: a.left + 12 + w, top, bottom };
-    const attr = sel.kind === 'part' ? 'data-part-id' : 'data-wire-id';
-    const el = document.querySelector(`svg.board [${attr}="${sel.id}"]:not([data-ghost])`);
     setLeftX(a.left - sh.left + 12);
     setRightX(sh.right - a.right + 12);
-    setSide(inspectorSide(el ? el.getBoundingClientRect() : null, right, left));
-  }, [sel, view, editedDoc, dragging, phone, lesson]);
+    setSide(inspectorSide(selectionBox(a), right, left));
+  }, [sel, group, view, editedDoc, dragging, phone, lesson]);
+  /** The selection on screen: the one item as drawn, or the group's box (Phase 6b §5.7). */
+  function selectionBox(a: DOMRect): Box | null {
+    if (sel) {
+      const attr = sel.kind === 'part' ? 'data-part-id' : 'data-wire-id';
+      const el = document.querySelector(`svg.board [${attr}="${sel.id}"]:not([data-ghost])`);
+      return el ? el.getBoundingClientRect() : null;
+    }
+    if (!group) return null;
+    const box = groupBoardBox(editedDoc, group, bodyRectsOf(editedDoc, store.catalog));
+    if (!box) return null;
+    const b = screenBox(view, box);
+    return {
+      left: b.left + a.left,
+      right: b.right + a.left,
+      top: b.top + a.top,
+      bottom: b.bottom + a.top,
+    };
+  }
   const meterOn = store.editor.meter.value.mode !== 'off';
   const touch = phone || store.detectedInput.value === 'touch';
   const placing = store.editor.tool.value;
@@ -193,7 +214,7 @@ function Workbench(props: { store: AppStore }) {
 
   return (
     <div
-      class={`shell${sel && !phone ? ' shell--inspecting' : ''}${lesson ? ' shell--lesson' : ''}`}
+      class={`shell${inspecting && !phone ? ' shell--inspecting' : ''}${lesson ? ' shell--lesson' : ''}`}
       ref={shellRef}
     >
       <header class="bar">
@@ -376,10 +397,10 @@ function Workbench(props: { store: AppStore }) {
           </Panel>
         </aside>
       )}
-      {sel && !phone && (
+      {inspecting && !phone && (
         <aside
           ref={inspectorRef}
-          class="side side--inspector"
+          class={`side side--inspector${sel ? '' : ' side--group'}`}
           aria-label="Inspector"
           data-side={shownSide}
           style={

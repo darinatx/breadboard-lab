@@ -160,6 +160,8 @@ export interface SegmentedOption<T extends string> {
   label: string;
   /** Accessible name when the label is a symbol. */
   name?: string;
+  /** Dimmed and not choosable (guidelines §6). */
+  disabled?: boolean;
 }
 
 /** 2–5 exclusive choices, equal widths, the chosen one filled. */
@@ -180,6 +182,7 @@ export function Segmented<T extends string>(props: {
           aria-checked={props.value === o.value}
           aria-label={o.name ?? o.label}
           class={`segmented__option${props.optionClass ? ` ${props.optionClass}` : ''}`}
+          disabled={o.disabled}
           onClick={() => props.onChange(o.value)}
         >
           {o.label}

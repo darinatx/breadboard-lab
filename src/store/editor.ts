@@ -860,6 +860,13 @@ export function createEditor(
         menu.value = null;
       });
     },
+    /** Selects exactly this set, e.g. going back to a group (REQ-INS-015). */
+    selectSet(set: SelectionSet) {
+      batch(() => {
+        setSelected(pruned(set, doc.peek()));
+        menu.value = null;
+      });
+    },
     /** Shift/Cmd-click, or a tap in Select mode: add or remove one item (REQ-INT-021). */
     toggleSelected(item: ItemRef) {
       batch(() => {

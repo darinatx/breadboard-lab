@@ -47,7 +47,7 @@ function setup() {
 }
 
 describe('toolbar and selection bar (Phase 6 §UI components)', () => {
-  it('REQ-INT-022: a group gets the floating icon toolbar, not the selection bar', () => {
+  it('REQ-INT-022, REQ-INS-012: a group gets the floating icon toolbar, not the selection bar', () => {
     const store = setup();
     store.editor.selectAll();
     expect(expand(<SelectionBar store={store} />)).toEqual([]);
@@ -60,8 +60,9 @@ describe('toolbar and selection bar (Phase 6 §UI components)', () => {
       .map((v) => String(v.props['title']));
     expect(titles.map((t) => t.split(' (')[0])).toEqual(['Copy', 'Cut', 'Duplicate', 'Delete']);
     expect(titles[3]).toContain('Del');
-    // Touch: each icon has its name under it.
+    // Touch: each icon has its name under it, and Inspect opens the sheet (REQ-INS-012).
     expect(buttons(<SelectionToolbarView store={store} touch />)).toEqual([
+      'Inspect',
       'Copy',
       'Cut',
       'Duplicate',

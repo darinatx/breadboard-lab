@@ -13,20 +13,46 @@ import {
   type PinDef,
   type Ratings,
 } from '../catalog/define.ts';
-import type { Damage, PartReading } from '../sim/snapshot.ts';
+import type { PartReading } from '../sim/snapshot.ts';
 import { limitRows, pinShort, ratingTiles, si, type LimitRow } from './format.ts';
 import { ValueMenu } from './ValueMenu.tsx';
-import { heatShown, shownValue } from './inspectorValues.ts';
+import { acrossOf, DAMAGE_TEXT, heatShown, partStatus, shownValue } from './inspectorValues.ts';
 import { PartActionButton } from './controls.tsx';
+import { GroupInspector } from './GroupInspector.tsx';
+import { Icon } from './kit/icons.tsx';
+import { setSize } from '../circuit/selection.ts';
 
 export function Inspector(props: { store: AppStore; onClose?: (() => void) | undefined }) {
   const { store, onClose } = props;
   const sel = store.editor.selection.value;
+  if (!sel && store.editor.group.value) return <GroupInspector store={store} onClose={onClose} />;
   if (!sel) return <p class="inspector__empty">Select a part or wire to see it here.</p>;
-  return sel.kind === 'part' ? (
-    <PartInspector store={store} id={sel.id} onClose={onClose} />
-  ) : (
-    <WireInspector store={store} id={sel.id} onClose={onClose} />
+  return (
+    <>
+      <BackToGroup store={store} />
+      {sel.kind === 'part' ? (
+        <PartInspector store={store} id={sel.id} onClose={onClose} />
+      ) : (
+        <WireInspector store={store} id={sel.id} onClose={onClose} />
+      )}
+    </>
+  );
+}
+
+/** Back to the group this card was opened from (REQ-INS-015). */
+export function BackToGroup(props: { store: AppStore }) {
+  const back = props.store.groupInspect.returnTo.value;
+  if (!back) return null;
+  return (
+    <button
+      type="button"
+      class="button button--ghost inspector__back"
+      data-testid="inspector-back"
+      onClick={() => props.store.groupInspect.back()}
+    >
+      <Icon name="back" />
+      Back to {setSize(back)} selected
+    </button>
   );
 }
 
@@ -90,17 +116,8 @@ function PartInspector(props: { store: AppStore; id: string; onClose?: (() => vo
   const running = store.sim.running.value;
   const reading = running ? store.sim.snapshot.value?.parts[id] : undefined;
   const pins = def.pins;
-  let status: string | null = null;
-  if (!running) status = 'Simulation stopped';
-  else if (!reading) status = 'Waiting for the simulation…';
-  else if (!reading.included) status = 'Not plugged in';
-  else if (!reading.complete) status = 'Not part of a complete circuit';
-  const first = pins[0]?.id;
-  const second = pins[1]?.id;
-  const across =
-    reading && first !== undefined && second !== undefined
-      ? (reading.pinVoltages[first] ?? 0) - (reading.pinVoltages[second] ?? 0)
-      : null;
+  const status = partStatus(running, reading);
+  const across = acrossOf(def, reading);
   const lit = reading?.outputs['lit'];
   const brightness = reading?.outputs['brightness'];
   const charge = reading?.outputs['charge'];
@@ -208,12 +225,6 @@ function WireInspector(props: { store: AppStore; id: string; onClose?: (() => vo
     </div>
   );
 }
-
-const DAMAGE_TEXT: Record<Damage['kind'], string> = {
-  'burned-out': 'Burned out',
-  overheated: 'Overheated',
-  blown: 'Blown',
-};
 
 /** A damaged part: what the damage does, and Replace (REQ-FAIL-012, REQ-FAIL-015). */
 function DamageNote(props: {

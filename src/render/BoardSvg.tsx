@@ -51,6 +51,7 @@ export function BoardSvg(props: { store: AppStore }) {
   const solution = lesson && store.lessons.ghostVisible.value ? ghostOf(lesson) : null;
   // Focus: what's being dragged is already drawn as the ghost; else the selection, else hover.
   const sel = store.editor.selection.value;
+  const pointed = store.groupInspect.pointed.value;
   const item =
     sel?.kind === 'part' || sel?.kind === 'wire'
       ? { kind: sel.kind, id: sel.id }
@@ -76,10 +77,22 @@ export function BoardSvg(props: { store: AppStore }) {
     ) : null,
     wires: <WiresLayer key="wires" store={store} doc={doc} focus={focus} />,
     parts: <PartsLayer key="parts" store={store} doc={doc} focus={focus} />,
-    markers:
-      lesson?.mode === 'steps' ? (
-        <LessonMarkers key="markers" marks={store.lessons.marks.value} doc={doc} />
-      ) : null,
+    markers: (
+      <g key="markers">
+        {lesson?.mode === 'steps' ? (
+          <LessonMarkers key="markers" marks={store.lessons.marks.value} doc={doc} />
+        ) : null}
+        {/* The part a group inspector row points at (REQ-INS-016). */}
+        {pointed ? (
+          <LessonMarkers
+            key="row-pointer"
+            kind="row-pointer"
+            marks={{ holes: [], parts: [pointed] }}
+            doc={doc}
+          />
+        ) : null}
+      </g>
+    ),
     ends: <EndsLayer key="ends" store={store} doc={doc} />,
     labels: <BoardLabels key="labels" rotation={v.rotation} />,
     stress: <StressLayer key="stress" store={store} />,

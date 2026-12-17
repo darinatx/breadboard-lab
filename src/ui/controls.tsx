@@ -397,6 +397,18 @@ export function SelectionToolbarView(props: {
       <span class="selection-toolbar__count" data-testid="selection-count">
         {countText(setSize(g))}
       </span>
+      {touch && (
+        <button
+          type="button"
+          class="selection-toolbar__button"
+          aria-label="Inspect"
+          title="Inspect"
+          onClick={() => store.inspectGroup()}
+        >
+          <Icon name="inspect" />
+          <span class="selection-toolbar__text">Inspect</span>
+        </button>
+      )}
       {GROUP_ACTIONS.map((a) => (
         <Fragment key={a.name}>
           {a.name === 'Delete' && <span class="selection-toolbar__sep" aria-hidden="true" />}
