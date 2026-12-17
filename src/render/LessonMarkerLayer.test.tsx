@@ -18,6 +18,15 @@ describe('board markers (design §10.2)', () => {
     expect(o.x + o.w).toBeGreaterThan(a.x);
   });
 
+  it('REQ-INS-016: the same part outline marks a pointed-at row, in its own group', () => {
+    const [g] = expand(
+      <MarkerShapes marks={{ holes: [], parts: ['R1'] }} doc={doc} kind="row-pointer" />,
+    );
+    expect(g?.props['class']).toBe('row-pointer');
+    expect(g?.props['pointer-events']).toBe('none');
+    expect(byAttr([g!], 'data-marker-part', 'R1')).toHaveLength(1);
+  });
+
   it('REQ-LES-021: markers take no input and are hidden from screen readers', () => {
     const [g] = expand(<MarkerShapes marks={{ holes: ['c10'], parts: ['R1'] }} doc={doc} />);
     expect(g?.props['aria-hidden']).toBe('true');

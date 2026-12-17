@@ -23,3 +23,33 @@ export function heatShown(
   if (reading.included && reading.complete) return heat;
   return heat > 0 ? heat : null;
 }
+
+/** Voltage across a part with two or more pins: first pin − second pin; null without both. */
+export function acrossOf(
+  def: { pins: readonly { id: string }[] },
+  reading: { pinVoltages: Record<string, number> } | undefined,
+): number | null {
+  const first = def.pins[0]?.id;
+  const second = def.pins[1]?.id;
+  if (!reading || first === undefined || second === undefined) return null;
+  return (reading.pinVoltages[first] ?? 0) - (reading.pinVoltages[second] ?? 0);
+}
+
+/** Why a part has no live values, in the inspector's words, or null when it has (REQ-INS-010). */
+export function partStatus(
+  running: boolean,
+  reading: { included: boolean; complete: boolean } | undefined,
+): string | null {
+  if (!running) return 'Simulation stopped';
+  if (!reading) return 'Waiting for the simulation…';
+  if (!reading.included) return 'Not plugged in';
+  if (!reading.complete) return 'Not part of a complete circuit';
+  return null;
+}
+
+/** Damage as the inspector names it (REQ-FAIL-012). */
+export const DAMAGE_TEXT: Record<'burned-out' | 'overheated' | 'blown', string> = {
+  'burned-out': 'Burned out',
+  overheated: 'Overheated',
+  blown: 'Blown',
+};

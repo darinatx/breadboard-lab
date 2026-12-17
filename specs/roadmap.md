@@ -8,7 +8,7 @@
 Not started · Spec in review · Design in review · In progress · In exit review · Complete
 
 ## Current position
-**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); **Phase 5b — Tidy boards: Complete** (approved 2026-12-16; [requirements](phase-5b-layout/requirements.md), [design](phase-5b-layout/design.md), [tasks](phase-5b-layout/tasks.md), [ADR-014](decisions/ADR-014-board-layering-and-wire-routing.md)). **Phase 6 — Sandbox: Complete** (approved 2026-12-16; [requirements](phase-6-sandbox/requirements.md), [design](phase-6-sandbox/design.md), [tasks](phase-6-sandbox/tasks.md), [ADR-015](decisions/ADR-015-save-and-link-formats.md)).
+**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); **Phase 5b — Tidy boards: Complete** (approved 2026-12-16; [requirements](phase-5b-layout/requirements.md), [design](phase-5b-layout/design.md), [tasks](phase-5b-layout/tasks.md), [ADR-014](decisions/ADR-014-board-layering-and-wire-routing.md)). **Phase 6 — Sandbox: Complete** (approved 2026-12-16; [requirements](phase-6-sandbox/requirements.md), [design](phase-6-sandbox/design.md), [tasks](phase-6-sandbox/tasks.md), [ADR-015](decisions/ADR-015-save-and-link-formats.md)). **Phase 6b — Inspect a selection: Complete** (approved 2026-12-16) ([requirements](phase-6b-inspect/requirements.md) and [design](phase-6b-inspect/design.md) approved 2026-12-16; [tasks](phase-6b-inspect/tasks.md)).
 
 ## Summary
 
@@ -23,7 +23,8 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 | 5 | Lesson framework + Ch. 1–4 | Guided lessons checked by simulation. | Complete | REQ-LES | 3, 4, 4b | [phase-5-lessons](phase-5-lessons/) |
 | 5b | Tidy boards: overlap and wires | Nothing on the board hides anything else, and wires stay neat. | Complete | REQ-LAY | 5 | [phase-5b-layout](phase-5b-layout/) |
 | 6 | Sandbox | Free building with saves and sharing. | Complete | REQ-SBX, REQ-SAVE, REQ-INT | 3, 4, 5b | [phase-6-sandbox](phase-6-sandbox/) |
-| 7a | Transient analysis, passives & sensors + Ch. 5–8 | Time-domain behavior with capacitors, sensors and the oscilloscope. | Not started | REQ-SIM (transient), REQ-CMP, REQ-INS (scope), REQ-FAIL, REQ-LES | 5, 6 | — |
+| 6b | Inspect a selection | See and compare every selected part's readings at once. | Complete | REQ-INS | 6 | [phase-6b-inspect](phase-6b-inspect/) |
+| 7a | Transient analysis, passives & sensors + Ch. 5–8 | Time-domain behavior with capacitors, sensors and the oscilloscope. | Not started | REQ-SIM (transient), REQ-CMP, REQ-INS (scope), REQ-FAIL, REQ-LES | 5, 6, 6b | — |
 | 7b | Active components & ICs + Ch. 9–11 | Transistors, 555, logic and output devices. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7a | — |
 | 7c | Logic ICs + Ch. 12 | Gates, selectors, memory, counting and displays as real chips. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7b | — |
 | 8 | Microcontrollers (blocks) + Ch. 13–14 | Program a microcontroller with blocks to drive real circuits. | Not started | REQ-MCU, REQ-LES | 7c | — |
@@ -137,12 +138,26 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 - **Exit criteria:** Property-based test: save → load round-trips any generated circuit exactly; URL share round-trips; import rejects malformed files without crashing.
 - **Areas:** REQ-SBX, REQ-SAVE · **Depends on:** 3, 4, 5b
 
+### Phase 6b — Inspect a selection
+- **Goal:** When several parts are selected, the player can see and compare all their readings at once, and find the part nearest its limit.
+- **Status:** Complete (approved 2026-12-16)
+- **Scope:** With two or more parts selected, the inspector (side panel on wide screens, bottom sheet on phones) shows a table with one row per part: label, name and value, and while running its current, power and how close it is to its limit, with heat. Rows sort by board order or by nearest limit. A row opens that part's own card, with a way back to the group; pointing at a row highlights its part on the board. Selected wires are summed up in one line. Works in the Sandbox and in lessons, wherever multi-select does.
+- **Entry criteria:** Phase 6 Complete.
+- **Exit criteria:**
+  - E2E: select the 9 V → 470 Ω → LED circuit, run it, and read the LED's and resistor's currents from the table within 2% of hand calculation, on desktop and mobile-touch.
+  - Sorting by nearest limit puts an overloaded part first, in a unit test over generated selections.
+  - Row → part card → back restores the same selection, by mouse, keyboard and touch.
+  - A 20-part selection is shown at 1280 × 800 and 375 × 812 and passes the guidelines' checklist.
+- **Areas:** REQ-INS · **Depends on:** 6
+- **Open questions for the requirements step:** pinned part cards (watch one part while selecting others); which wires to list; a cap on rows for very large selections.
+
 ### Phase 7a — Transient analysis, passives & sensors + Chapters 5–8
 - **Goal:** Time-domain behavior with capacitors, sensors and the oscilloscope.
 - **Scope:** Transient integration (trapezoidal with backward-Euler start-up); capacitors (ceramic, electrolytic) and their failure modes; inductor *(Could)*; potentiometer; LDR and thermistor with sliders; Zener diode; bench supply (voltage and current limit) and USB 5 V; oscilloscope; step and sim-speed controls (moved from Phase 3); Chapters 5–8 (voltage dividers, sensors, diodes, capacitors). Chapter 7 gains a lesson building an AND gate from two diodes and a resistor.
-- **Entry criteria:** Phase 6 Complete.
+- **Entry criteria:** Phase 6b Complete.
 - **Exit criteria:** RC time constant within 5% of theory (GAC-2); electrolytic reverse-polarity and overvoltage failures reproduced by tests; Chapters 5–8 pass their multi-solution tests.
-- **Areas:** REQ-SIM, REQ-CMP, REQ-INS, REQ-FAIL, REQ-LES · **Depends on:** 5, 6
+- **Areas:** REQ-SIM, REQ-CMP, REQ-INS, REQ-FAIL, REQ-LES · **Depends on:** 5, 6, 6b
+- **Open questions for the requirements step:** pinned part cards — keep one part's live readings on screen while selecting others (deferred from Phase 6b, open question 1).
 
 ### Phase 7b — Active components & ICs + Chapters 9–11
 - **Goal:** Transistors, timers, logic and output devices.
@@ -225,6 +240,7 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 | **Logic set J — Breadboard computer** | Product owner (logic roadmap) | Small SRAM (e.g. 62256) and EEPROM (e.g. 28C16) chips; with sets B, C, D and F, lets players build a simple 8-bit computer. Needs 24–28-pin chips, several boards and faster digital simulation (see next row). |
 | **Fast digital simulation** | Logic roadmap | Large logic builds (sets C, D, J) may be too slow if every chip is solved at analog level, especially on phones. Needs an ADR on mixed simulation (event-driven digital core whose pins stay real electrical parts) before those sets are scheduled. |
 | **Logic tools** | Logic roadmap | Logic probe (high / low / pulsing), clock / pulse generator, multi-channel logic analyzer, and a debounced-button option to teach switch bounce. Some may be pulled into Phase 7c if its lessons need them. |
+| Phase 6b demo leftovers | Phase 6b exit review | A group spanning the whole board leaves the inspector panel nowhere to move aside (it covers part of the group at 1280 px); on phones the Selection toolbar can sit over the Running pill when the group fills the board; "What happened?" cards cover the inspector sheet on phones; the failure card says "1 times its 20 mA limit" for 1.05×; an idle part keeps an empty heat bar (row and card alike). |
 | Group rotate/flip, system-clipboard copy, "Open in Sandbox" from a lesson | Phase 6 requirements (open questions 5, 7, 9) | Small additions on top of Phase 6 multi-select, clipboard and saves. |
 | **Multiple breadboards and board sizes** | Product owner | Add a second or third board; half-size and mini boards; snap boards side by side; wires between boards; link power rails across boards; pan a larger workspace on a phone. Electrically simple (more board nets); the work is the interface and saves. Schedule before logic set J, or earlier if the Phase 8 capstone needs it. Relies on the board-aware save format from Phase 6. |
 
@@ -286,3 +302,10 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 | 2026-12-16 | Phase 6 design and ADR-015 approved (open questions 1–5 as proposed); UI guideline additions approved. Phase 6 → *In progress*. | Phase 6 design review | Product owner, 2026-12-16 |
 | 2026-12-16 | Phase 6 → *Exit review*: T1–T14 and T16 done (check, 1326 unit, 228 E2E, trace 175/175). At the review the group's card and phone row became a floating Selection toolbar (REQ-INT-022 reworded). No scope change. | Phase 6 tasks done; product owner at the demo | Product owner, 2026-12-16 |
 | 2026-12-16 | Phase 6 → *Complete*. | Exit review and demo | Approved 2026-12-16 |
+| 2026-12-16 | New Phase 6b — Inspect a selection, between 6 and 7a; Phase 7a now also depends on 6b. Phase 6b → *Spec in review*: requirements drafted (REQ-INS-012…018). | Product owner: inspect several parts at once before the next phase | Phase added: product owner, 2026-12-16; requirements awaiting approval |
+| 2026-12-16 | Phase 6b requirements approved (open questions 1–5 as proposed; pinned cards to be revisited in the Phase 7a requirements). Phase 6b → *Design in review*. | Phase 6b requirements approval | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6b design drafted (group view of the inspector, `ui/groupRows.ts`, `store/groupInspect.ts`); UI guidelines gain a proposed Reading table and touch **Inspect** on the Selection toolbar. No ADR. Design open question 3 would reword REQ-INS-012. | Phase 6b requirements approved | — |
+| 2026-12-16 | Phase 6b design approved (open questions 1–4 as proposed; REQ-INS-012 reworded to any group); UI guideline additions approved. Phase 6b → *In progress*. | Phase 6b design review | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6b → *Exit review*: T1–T6 done (check, 1357 unit, 238 E2E, trace 182/182). REQ-INS-013's LED load is checked within 2% of 74% (the simulated LED shows 75%). No scope change. | Phase 6b tasks done | — |
+| 2026-12-16 | Phase 6b exit demo: REQ-INS-016 gains a part outline on the board for the pointed-at row. No scope change. | Product owner at the exit demo | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 6b → *Complete*. Demo leftovers (panel overlap on board-wide groups, phone toolbar over the Running pill, failure cards over the inspector sheet, "1 times" wording, empty heat bar on idle parts) go to the backlog. Phase 7a may start. | Exit review and demo | Approved 2026-12-16 |

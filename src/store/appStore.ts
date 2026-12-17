@@ -14,6 +14,7 @@ import { createEditor, type Allowance } from './editor.ts';
 import { createLessonSession, type LessonSession } from './lessonSession.ts';
 import { lessonContent, type LessonContent } from './lessonContent.ts';
 import { createSimBridge } from './simBridge.ts';
+import { createGroupInspect } from './groupInspect.ts';
 import { createCircuitLibrary } from './circuits.ts';
 import { isShareFragment, linkFor, openFragment } from './shareLink.ts';
 import type { SaveFileV2 } from '../save/format.ts';
@@ -104,6 +105,8 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     generation: editor.generation,
     damageEnabled: storage?.getItem(DAMAGE_ENABLED_KEY) !== '0',
   });
+  // The group inspector's rows, order and way back (REQ-INS-012…015).
+  const groupInspect = createGroupInspect({ editor, catalog, sim });
   // The Sandbox's circuits (REQ-SAVE-001…003). `screenKind` follows the session's screen.
   const screenKind = signal<'list' | 'sandbox' | 'lesson'>('list');
   const circuits = createCircuitLibrary({
@@ -267,6 +270,7 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     catalog,
     editor,
     sim,
+    groupInspect,
     /** Pushbuttons latched down by a double press (REQ-INS-004); see `interact/actuate.ts`. */
     latched: signal<ReadonlySet<string>>(new Set()),
     lessons,
@@ -300,6 +304,10 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     pointer,
     layout,
     gestured,
+    /** Inspect the group: on a phone, open the inspector sheet (wide screens show it anyway). */
+    inspectGroup() {
+      if (layout.value === 'phone') editor.openSheet('inspector');
+    },
     /** Inspect: select, and on a phone open the inspector sheet. */
     inspect(sel: { kind: 'part' | 'wire'; id: string }) {
       editor.select(sel);

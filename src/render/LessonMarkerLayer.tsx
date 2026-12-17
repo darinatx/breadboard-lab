@@ -74,7 +74,12 @@ export function markersToDraw(marks: Marks, doc: CircuitDocument) {
   return { rings, outlines };
 }
 
-export function LessonMarkers(props: { marks: Marks; doc: CircuitDocument }) {
+export function LessonMarkers(props: {
+  marks: Marks;
+  doc: CircuitDocument;
+  /** The group's class: a lesson's markers, or the part a group inspector row points at. */
+  kind?: 'lesson-markers' | 'row-pointer';
+}) {
   const ref = useRef<SVGGElement>(null);
   const [drawn, setDrawn] = useState<Record<string, Box>>({});
   // After each render, fit the outlines to the parts as drawn (UI guidelines, Board marker).
@@ -92,6 +97,7 @@ export function MarkerShapes(props: {
   doc: CircuitDocument;
   drawn?: Record<string, Box>;
   groupRef?: Ref<SVGGElement>;
+  kind?: 'lesson-markers' | 'row-pointer' | undefined;
 }) {
   const { rings, outlines: byPins } = markersToDraw(props.marks, props.doc);
   if (rings.length === 0 && byPins.length === 0) return null;
@@ -99,7 +105,7 @@ export function MarkerShapes(props: {
   return (
     <g
       {...(props.groupRef ? { ref: props.groupRef } : {})}
-      class="lesson-markers"
+      class={props.kind ?? 'lesson-markers'}
       aria-hidden="true"
       pointer-events="none"
     >
