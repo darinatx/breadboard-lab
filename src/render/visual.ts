@@ -31,7 +31,21 @@ export interface PartVisual {
   kind: string;
   /** Body and legs, in board units. Mark elements with data-region (body, leg:<pin>, actuator). */
   Body(props: PartVisualProps): VNode;
+  /**
+   * Where the body is drawn, legs excluded, as axis-aligned boxes in board units
+   * (REQ-LAY-001, ADR-014). Pure: the router, lesson checks and focus layer use it.
+   */
+  bodyRects(pins: Readonly<Record<string, Point>>, part: PlacedPart): Rect[];
+  /**
+   * For a part whose body sits to one side of its legs: where the body's center is drawn, bent
+   * (`part.body`) or not. The bend handle sits beside it (REQ-LAY-006). Pure.
+   */
+  bodyAt?(pins: Readonly<Record<string, Point>>, part: PlacedPart): Point | null;
 }
+
+/** An axis-aligned box in board units. */
+import type { Rect } from '../circuit/layout.ts';
+export type { Rect };
 
 export const defineVisual = (v: PartVisual): PartVisual => v;
 
@@ -49,3 +63,29 @@ export function unit(a: Point, b: Point): Point {
 export const normal = (u: Point): Point => ({ x: u.y, y: -u.x });
 export const add = (a: Point, b: Point, k = 1): Point => ({ x: a.x + b.x * k, y: a.y + b.y * k });
 export const fmt = (n: number) => Number(n.toFixed(3));
+/** How long each box along a slanted body may be (design §2: they hug the slant). */
+const SLANT_STEP = 0.5;
+
+/**
+ * Axis-aligned boxes covering a rectangle centered on c, `halfLen` along u and `halfWid` across.
+ * Straight along a row or column it is one box; slanted, a row of boxes at most `SLANT_STEP`
+ * long, so they don't claim the holes beside the slant (REQ-LAY-001).
+ */
+export function boxesAround(c: Point, u: Point, halfLen: number, halfWid: number): Rect[] {
+  const straight = Math.abs(u.x) < 1e-6 || Math.abs(u.y) < 1e-6;
+  const n = straight ? 1 : Math.max(1, Math.ceil((2 * halfLen) / SLANT_STEP));
+  const h = halfLen / n;
+  const ex = Math.abs(u.x) * h + Math.abs(u.y) * halfWid;
+  const ey = Math.abs(u.y) * h + Math.abs(u.x) * halfWid;
+  return Array.from({ length: n }, (_, i) => {
+    const p = add(c, u, -halfLen + h * (2 * i + 1));
+    return { x: fmt(p.x - ex), y: fmt(p.y - ey), w: fmt(2 * ex), h: fmt(2 * ey) };
+  });
+}
+/** The box around a circle. */
+export const boxOfCircle = (c: Point, r: number): Rect => ({
+  x: fmt(c.x - r),
+  y: fmt(c.y - r),
+  w: fmt(2 * r),
+  h: fmt(2 * r),
+});

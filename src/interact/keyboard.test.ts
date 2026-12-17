@@ -149,3 +149,28 @@ describe('keyboard shortcuts', () => {
     expect(handleEditKey(key('p'), s)).toBe(false);
   });
 });
+
+describe('Tidy key (Phase 5b)', () => {
+  it('REQ-LAY-008: T tidies the wires around part bodies', () => {
+    const s = createAppStore(null, { catalog: testCatalog });
+    const e = s.editor;
+    // A straight wire drawn before the resistor was placed across it.
+    e.resetDocument({
+      schemaVersion: 1,
+      board: { splitRails: false },
+      parts: {
+        R1: {
+          id: 'R1',
+          defId: 'resistor-470',
+          label: 'R1',
+          rotation: 0,
+          pinHoles: { '1': 'c14', '2': 'c18' },
+        },
+      },
+      wires: { w1: { id: 'w1', from: 'c12', to: 'c20', color: 'green', bendPoints: [] } },
+    });
+    expect(handleEditKey(key('t'), s)).toBe(true);
+    expect(e.doc.value.wires.w1?.routed).toBe(true);
+    expect(e.doc.value.wires.w1?.bendPoints.length).toBeGreaterThan(0);
+  });
+});

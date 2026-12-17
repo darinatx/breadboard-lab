@@ -16,8 +16,10 @@ import type {
   WireColor,
   WireId,
 } from './document.ts';
-import { nextRotation } from './geometry.ts';
+import { holePoint, nextRotation } from './geometry.ts';
 import { nextId, nextLabel } from './labels.ts';
+import { clampDome, type Rect } from './layout.ts';
+import { tidyRoutes } from './route.ts';
 import { occupancy } from './occupancy.ts';
 import {
   defaultBody,
@@ -38,7 +40,8 @@ export type EditError =
   | { code: 'same-hole'; detail: string }
   | { code: 'occupied'; detail: string }
   | { code: 'not-rotatable'; detail: string }
-  | { code: 'not-flippable'; detail: string };
+  | { code: 'not-flippable'; detail: string }
+  | { code: 'not-bendable'; detail: string };
 
 export type EditResult = Result<CircuitDocument, EditError>;
 
@@ -46,6 +49,13 @@ const withPart = (doc: CircuitDocument, part: PlacedPart): CircuitDocument => ({
   ...doc,
   parts: { ...doc.parts, [part.id]: part },
 });
+/** The wire with its bends changed by hand, so no longer routed (REQ-LAY-007). */
+const handBent = (w: Wire, bendPoints: Point[]): Wire => {
+  const out: Wire = { ...w, bendPoints };
+  delete out.routed;
+  return out;
+};
+
 const withWire = (doc: CircuitDocument, wire: Wire): CircuitDocument => ({
   ...doc,
   wires: { ...doc.wires, [wire.id]: wire },
@@ -198,9 +208,54 @@ export function flipPart(doc: CircuitDocument, catalog: Catalog, partId: PartId)
   if (!flippable(def) || !p1 || !p2)
     return err({ code: 'not-flippable', detail: `A ${def.name.toLowerCase()} can't be flipped` });
   const pinHoles = { [p1.id]: part.pinHoles[p2.id] ?? null, [p2.id]: part.pinHoles[p1.id] ?? null };
-  return ok(
-    withPart(doc, { ...part, pinHoles, rotation: nextRotation(nextRotation(part.rotation)) }),
-  );
+  const flipped: PlacedPart = {
+    ...part,
+    pinHoles,
+    rotation: nextRotation(nextRotation(part.rotation)),
+  };
+  // Swapping the legs turns the body's side round; negate it so it stays put (REQ-LAY-006).
+  return ok(withPart(doc, def.sidedBody ? sided(flipped, part.bodySide === -1 ? 1 : -1) : flipped));
+}
+
+/**
+ * Bends a one-sided body (LED dome) to `point`, within its legs' reach and on the board; the legs
+ * stay in their holes (design §5 Bending the body; REQ-LAY-006).
+ */
+export function bendBody(
+  doc: CircuitDocument,
+  catalog: Catalog,
+  partId: PartId,
+  point: Point,
+): EditResult {
+  const r = partAndDef(doc, catalog, partId);
+  if (!r.ok) return r;
+  const { part, def } = r.value;
+  if (!def.sidedBody)
+    return err({ code: 'not-bendable', detail: `A ${def.name.toLowerCase()} has no body to bend` });
+  const pts = Object.values(part.pinHoles).flatMap((k) => {
+    const p = k ? holePoint(k) : null;
+    return p ? [p] : [];
+  });
+  if (pts.length === 0) return err({ code: 'not-bendable', detail: 'Its legs are not in holes' });
+  const mid = {
+    x: pts.reduce((s, p) => s + p.x, 0) / pts.length,
+    y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+  };
+  return ok(withPart(doc, { ...part, body: clampDome(point, mid) }));
+}
+
+/** Sets a one-sided body's side, e.g. when it is first placed (REQ-LAY-006). */
+export function setBodySide(doc: CircuitDocument, partId: PartId, side: 1 | -1): EditResult {
+  const part = doc.parts[partId];
+  if (!part) return err({ code: 'not-found', detail: `No part ${partId}` });
+  return ok(withPart(doc, sided(part, side)));
+}
+
+/** The part with its body on `side`; the default side (1) is stored as no field at all. */
+function sided(part: PlacedPart, side: 1 | -1): PlacedPart {
+  const out: PlacedPart = { ...part, bodySide: side };
+  if (side === 1) delete out.bodySide;
+  return out;
 }
 
 export function moveLeg(
@@ -287,11 +342,35 @@ export function addWire(
   from: HoleKey,
   to: HoleKey,
   color: WireColor,
+  /** The router's bends; given, the wire is marked routed (REQ-LAY-007). */
+  route?: readonly Point[],
 ): Result<{ doc: CircuitDocument; wireId: WireId }, EditError> {
   const e = wireEndCheck(doc, from, to);
   if (e) return err(e);
   const id = nextId(Object.keys(doc.wires), 'w');
-  return ok({ doc: withWire(doc, { id, from, to, color, bendPoints: [] }), wireId: id });
+  const wire: Wire = route
+    ? { id, from, to, color, bendPoints: route.map((p) => ({ ...p })), routed: true }
+    : { id, from, to, color, bendPoints: [] };
+  return ok({ doc: withWire(doc, wire), wireId: id });
+}
+
+/**
+ * Re-routes every wire not in `skip` (design §5 Tidy; REQ-LAY-008). Only bends change, so the
+ * circuit is the same; a wire with no route is drawn straight.
+ */
+export function tidyWires(
+  doc: CircuitDocument,
+  bodies: readonly Rect[],
+  skip: ReadonlySet<WireId> = new Set(),
+): EditResult {
+  const routes = tidyRoutes(doc, bodies, skip);
+  const wires = { ...doc.wires };
+  for (const [id, bends] of Object.entries(routes)) {
+    const w = wires[id];
+    if (!w) continue;
+    wires[id] = bends ? { ...w, bendPoints: bends, routed: true } : handBent(w, []);
+  }
+  return ok({ ...doc, wires });
 }
 
 export function moveWireEnd(
@@ -325,7 +404,7 @@ export function addBend(
   if (!w) return err({ code: 'not-found', detail: `No wire ${wireId}` });
   const i = Math.max(0, Math.min(index, w.bendPoints.length));
   const bendPoints = [...w.bendPoints.slice(0, i), { ...point }, ...w.bendPoints.slice(i)];
-  return ok(withWire(doc, { ...w, bendPoints }));
+  return ok(withWire(doc, handBent(w, bendPoints)));
 }
 
 export function moveBend(
@@ -338,10 +417,13 @@ export function moveBend(
   if (!w || index < 0 || index >= w.bendPoints.length)
     return err({ code: 'not-found', detail: 'No such bend' });
   return ok(
-    withWire(doc, {
-      ...w,
-      bendPoints: w.bendPoints.map((p, i) => (i === index ? { ...point } : p)),
-    }),
+    withWire(
+      doc,
+      handBent(
+        w,
+        w.bendPoints.map((p, i) => (i === index ? { ...point } : p)),
+      ),
+    ),
   );
 }
 
@@ -349,5 +431,13 @@ export function removeBend(doc: CircuitDocument, wireId: WireId, index: number):
   const w = doc.wires[wireId];
   if (!w || index < 0 || index >= w.bendPoints.length)
     return err({ code: 'not-found', detail: 'No such bend' });
-  return ok(withWire(doc, { ...w, bendPoints: w.bendPoints.filter((_, i) => i !== index) }));
+  return ok(
+    withWire(
+      doc,
+      handBent(
+        w,
+        w.bendPoints.filter((_, i) => i !== index),
+      ),
+    ),
+  );
 }

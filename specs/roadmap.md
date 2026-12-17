@@ -8,7 +8,7 @@
 Not started · Spec in review · Design in review · In progress · In exit review · Complete
 
 ## Current position
-**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); Now: **Phase 5b — Tidy boards: Not started** (approved 2026-12-15); its requirements come next, then Phase 6.
+**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); **Phase 5b — Tidy boards: Complete** (approved 2026-12-16; [requirements](phase-5b-layout/requirements.md), [design](phase-5b-layout/design.md), [tasks](phase-5b-layout/tasks.md), [ADR-014](decisions/ADR-014-board-layering-and-wire-routing.md)). Next: **Phase 6 — Sandbox**, not started.
 
 ## Summary
 
@@ -21,7 +21,7 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 | 4 | Failure system | Parts fail realistically and explain why. | Complete | REQ-FAIL | 2, 3 | [phase-4-failure](phase-4-failure/) |
 | 4b | Interface clean-up | Every screen follows one set of UI rules, on desktop and phone. | Complete | REQ-UI | 4 | [phase-4b-ui](phase-4b-ui/) |
 | 5 | Lesson framework + Ch. 1–4 | Guided lessons checked by simulation. | Complete | REQ-LES | 3, 4, 4b | [phase-5-lessons](phase-5-lessons/) |
-| 5b | Tidy boards: overlap and wires | Nothing on the board hides anything else, and wires stay neat. | Not started | REQ-LAY | 5 | — |
+| 5b | Tidy boards: overlap and wires | Nothing on the board hides anything else, and wires stay neat. | Complete | REQ-LAY | 5 | [phase-5b-layout](phase-5b-layout/) |
 | 6 | Sandbox | Free building with saves and sharing. | Not started | REQ-SBX, REQ-SAVE | 3, 4, 5b | — |
 | 7a | Transient analysis, passives & sensors + Ch. 5–8 | Time-domain behavior with capacitors, sensors and the oscilloscope. | Not started | REQ-SIM (transient), REQ-CMP, REQ-INS (scope), REQ-FAIL, REQ-LES | 5, 6 | — |
 | 7b | Active components & ICs + Ch. 9–11 | Transistors, 555, logic and output devices. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7a | — |
@@ -106,22 +106,24 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 
 ### Phase 5b — Tidy boards: overlap and wires
 - **Goal:** However crowded a build gets, the player can always see where every leg and wire goes in, reach every part and wire, and keep wires neat.
-- **Status:** Not started (approved 2026-12-15)
+- **Status:** Complete (approved 2026-12-16): T1–T16 done; all 11 requirements covered ([requirements](phase-5b-layout/requirements.md) and [design](phase-5b-layout/design.md) approved 2026-12-16)
 - **Scope:**
   - **Leg ends always visible:** every part's bodies are drawn first and every leg end and wire end above them, so no body hides which hole something is in.
   - **The focused item on top:** the selected, hovered or dragged part or wire draws above the rest, and whatever it overlaps fades.
   - **Reaching what's underneath:** a tap or click acts on the top item; a second tap on the same spot (or a long-press menu on touch) picks the item beneath.
-  - **Bodies lean into free space:** parts drawn to one side of their legs (an LED's dome, a capacitor) choose the side with more empty holes when placed, and keep it when flipped. The player can still move a battery body where they like (Phase 5 demo fix).
-  - **Neat wires:** wires are drawn as straight runs with right-angle bends along rows and columns, routed around part bodies and occupied holes; a short wire between neighbouring holes stays a short straight jumper. Dragging a wire's middle still adds a bend by hand.
+  - **Bodies lean into free space:** parts drawn to one side of their legs (an LED's dome, a capacitor) choose the side with more empty holes when placed, and keep it when flipped; the player can drag a handle on the body to bend the legs and put it anywhere they reach. The player can still move a battery body where they like (Phase 5 demo fix).
+  - **Neat wires:** wires take the most direct path, straight when nothing is in the way and bending just past part bodies and occupied holes otherwise; a short wire between neighbouring holes stays a short straight jumper. Dragging a wire's middle still adds a bend by hand.
   - **Tidy:** one action re-routes every wire (undoable).
   - **Crossings:** where wires cross, the upper one has a gap or outline so the two read as separate.
   - **Wire colors:** new wires take a sensible color from their ends (red from +, black from −); the player can still choose.
   - **Lessons:** starting circuits and ghosts follow the same rules, and a content test keeps them free of overlap.
+  - **Board labels stay readable:** row numbers and column letters draw above wires and bodies (Phase 5 demo).
+  - **Probes don't hide what they measure:** a probe's handle leans toward free space (Phase 5 demo).
 - **Entry criteria:** Phase 5 Complete.
 - **Exit criteria:**
   - In a property test over generated builds, no leg end or wire end is covered by any part body.
   - In every lesson's starting circuit and ghost, no two part bodies overlap.
-  - Auto-routed wires use only row and column segments and never cross a part body or an occupied hole, across a set of generated layouts.
+  - Auto-routed wires never cross a part body or an occupied hole, across a set of generated layouts.
   - Tidy is one undo step and changes no connection (the netlist is identical before and after).
   - Selecting the item underneath works by mouse and by touch, in E2E on desktop and mobile-touch.
   - A 20-part, 30-wire reference build is shown at 1280 × 800 and 375 × 812 and passes the guidelines' checklist.
@@ -199,6 +201,7 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 
 | Item | Source | Notes |
 |---|---|---|
+| Phase 5 demo leftovers | Phase 5 exit review | The completion card covers the meter reading; a lesson's framing with the bin open can show unpowered rails; Restart doesn't turn a sideways board upright; leaving a finished lesson while running asks "Leave?"; lesson wording (2.2's fuse, "drops / sees 2 V", the 4.x hints' "input row" and "output row"). |
 | **Arduino-style C++ programming** | Product owner (future) | Two routes, decided by an ADR when scheduled: (a) an in-browser compiler for an Arduino-like subset of C++ that targets the same program format as blocks — no backend, smaller scope; (b) true AVR chip emulation running real compiled code — most authentic, but compiling C++ in the browser means a very large WebAssembly toolchain, and the no-backend rule rules out server compiling. ADR-007 keeps the runtime interface open for either. |
 | More microcontroller boards (e.g. Pico-like, ESP-like) | Product owner | Each is a part folder plus pin map; may need 3.3 V logic lessons. |
 | Servo motor, tone/speaker blocks | Phase 8 candidates | Decide in Phase 8 requirements. |
@@ -265,3 +268,11 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 | 2026-12-15 | New Phase 5b — Tidy boards: overlap and wires, between 5 and 6 (leg ends always visible, focused item on top, reaching items underneath, bodies leaning into free space, routed wires, Tidy, crossings). Phase 6 now depends on 5b. | Product owner, Phase 5 exit demo: lesson 1.3's LED overlapped its resistor, and crowded builds will make a mess of the board | Approved 2026-12-15 |
 | 2026-12-15 | Phase 6 save format records each item's board (board 1 for now). Backlog gains "Multiple breadboards and board sizes", scheduled before logic set J or when the Phase 8 capstone needs it. | Product owner: plan for builds that outgrow one board | Approved 2026-12-15 |
 | 2026-12-16 | Phase 5 → *Complete*. The exit-review demo played every lesson by hand on desktop; fixes found there went through specs and tests first (bin icons, meter card placement, readable rail-hole names, slide-switch A/B letters, latching pushbuttons for two-button lessons, lesson text). Noted, not fixed: the completion card covers the meter reading; 2.2's recap mentions a fuse without explaining it; the red probe body can cover an LED; "drops / sees 2 V" is unexplained (2.3, 3.2, 3.3); 3.3 with the bin open frames unpowered rails; leaving a finished lesson while running asks "Leave?"; Restart doesn't turn a sideways board upright; 4.x hints say "input row" and "output row"; a second finger can't hold a second button. | Phase 5 exit review | Product owner |
+| 2026-12-16 | Phase 5b → *Spec in review*: requirements drafted (REQ-LAY-001…011). | Phase 5b start | — |
+| 2026-12-16 | Phase 5b requirements approved. Scope gains readable board labels and probes that don't hide parts (from the Phase 5 demo); the other Phase 5 demo leftovers go to the backlog. | Phase 5b requirements review | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 5b → *Design in review*: design and ADR-014 (layer stack, `bodyRects`, A* routing) drafted. | Phase 5b requirements approved | — |
+| 2026-12-16 | Phase 5b design and ADR-014 approved; → *In progress*. | Phase 5b design review | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 5b → *Exit review*: T1–T12 implemented and tested (check, 1207 unit, 200 E2E, trace 160/160). | Phase 5b tasks done | — |
+| 2026-12-16 | Phase 5b scope: routed wires take the most direct path (any angle, bending just past bodies) instead of row-and-column runs with right-angle bends. | Product owner, Phase 5b exit demo: right-angle routes covered lines of free holes | Approved 2026-12-16 |
+| 2026-12-16 | Phase 5b scope: a part's one-sided body (LED dome) can be bent anywhere its legs reach with a handle, replacing a two-way side switch. | Product owner, Phase 5b exit demo | Approved 2026-12-16 |
+| 2026-12-16 | Phase 5b → *Complete*: exit review approved (check, 1223 unit, 202 E2E, trace 160/160). | Phase 5b exit review | Product owner, 2026-12-16 |

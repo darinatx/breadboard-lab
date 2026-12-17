@@ -9,10 +9,13 @@ import { flippable, rotatable } from '../catalog/define.ts';
 import {
   addBend,
   addWire,
+  setBodySide,
+  tidyWires,
   defaultWireColor,
   deleteItem,
   moveBend,
   moveLeg,
+  bendBody,
   moveBody,
   movePart,
   moveWireEnd,
@@ -29,12 +32,16 @@ import {
 import {
   emptyCircuit,
   type CircuitDocument,
+  type PlacedPart,
   type Point,
   type Rotation,
+  type Wire,
   type WireColor,
 } from '../circuit/document.ts';
 import { holePoint, nearestHole, nextRotation } from '../circuit/geometry.ts';
+import type { Rect } from '../circuit/layout.ts';
 import { occupancy } from '../circuit/occupancy.ts';
+import { routeInDocument } from '../circuit/route.ts';
 import {
   clampBody,
   defaultBody,
@@ -65,6 +72,8 @@ export type Selection = { kind: 'part' | 'wire'; id: string } | null;
 export type DragTarget =
   | { kind: 'part'; partId: string }
   | { kind: 'leg'; partId: string; pinId: string }
+  /** A one-sided body's bend handle: moves only the body (REQ-LAY-006). */
+  | { kind: 'body'; partId: string }
   | { kind: 'wire-end'; wireId: string; end: 'from' | 'to' }
   | { kind: 'bend'; wireId: string; index: number }
   | { kind: 'wire-middle'; wireId: string }
@@ -81,6 +90,8 @@ export type Ghost =
       rotation: Rotation;
       points: Record<string, Point>;
       body?: Point;
+      /** A one-sided body's side, as it will be placed (REQ-LAY-006). */
+      bodySide?: 1 | -1;
       valid: boolean;
     }
   | {
@@ -124,6 +135,8 @@ export interface MenuState {
   target: { kind: 'part' | 'wire'; id: string };
   x: number;
   y: number;
+  /** Every part and wire under that point, top first (REQ-LAY-003). */
+  here?: { kind: 'part' | 'wire'; id: string }[];
 }
 
 /** What a lesson lets the player add (Phase 5 design §4; REQ-LES-010). */
@@ -144,6 +157,16 @@ export interface EditorOptions {
   allowance?: () => Allowance | null;
   /** Called after a successful edit of these kinds; steps lessons wait on them (REQ-LES-022). */
   onAction?: (a: EditAction) => void;
+  /** Where part bodies sit, so new wires and Tidy route around them (REQ-LAY-007, 008). */
+  bodyRects?: (doc: CircuitDocument) => readonly Rect[];
+  /** For a part with a one-sided body about to sit at `points`: the side with room (REQ-LAY-006). */
+  bodySideFor?: (
+    doc: CircuitDocument,
+    defId: string,
+    points: Readonly<Record<string, Point>>,
+  ) => 1 | -1 | undefined;
+  /** Where a part's one-sided body (LED dome) is drawn now, bent or not (REQ-LAY-006). */
+  domeAt?: (part: PlacedPart) => Point | null;
 }
 
 /** Edits a steps lesson can wait for (design §10.4). */
@@ -172,6 +195,8 @@ export function createEditor(
   const drag = signal<Drag | null>(null);
   /** Ghost while placing with a mouse (no button held). */
   const hoverGhost = signal<Ghost | null>(null);
+  /** The part or wire under the mouse, lifted above the rest (REQ-LAY-002). */
+  const hoverItem = signal<{ kind: 'part' | 'wire'; id: string } | null>(null);
   const wirePalette = signal<WireColor>('green');
   const meter = signal<MeterState>({ mode: 'off', red: null, black: null });
   const sheet = signal<SheetName | null>(null);
@@ -193,6 +218,35 @@ export function createEditor(
     notice.value = { text, id: ++noticeId };
   };
 
+  /** A new wire, routed around everything already on the board (REQ-LAY-007). */
+  const addRoutedWire = (d: CircuitDocument, from: HoleKey, to: HoleKey) => {
+    const bodies = options.bodyRects?.(d) ?? [];
+    const r = routeInDocument(d, from, to, bodies);
+    if (!r.ok) say('No tidy route; drawn straight.');
+    return addWire(
+      d,
+      from,
+      to,
+      defaultWireColor(from, to, wirePalette.value),
+      r.ok ? r.bends : undefined,
+    );
+  };
+
+  /** A loaded document with its wires marked `route` routed; others keep their shape (REQ-LAY-011). */
+  const routeMarked = (d: CircuitDocument): CircuitDocument => {
+    const marked = Object.values(d.wires).filter((w) => w.route);
+    if (!marked.length) return d;
+    const bodies = options.bodyRects?.(d) ?? [];
+    const wires = { ...d.wires };
+    for (const w of marked) {
+      const r = routeInDocument({ ...d, wires }, w.from, w.to, bodies, w.id);
+      const next: Wire = r.ok ? { ...w, bendPoints: r.bends, routed: true } : { ...w };
+      delete next.route;
+      wires[w.id] = next;
+    }
+    return { ...d, wires };
+  };
+
   /** Applies a command result: commit on success, notice on failure. */
   const apply = (r: Result<CircuitDocument, EditError>, quiet = false): boolean => {
     if (r.ok) {
@@ -204,6 +258,21 @@ export function createEditor(
   };
 
   const pointOf = (hole: HoleKey | null): Point | null => (hole === null ? null : holePoint(hole));
+
+  /** The side a one-sided body will take at these points, if not the default (REQ-LAY-006). */
+  const sideAt = (defId: string, points: Readonly<Record<string, Point>>): -1 | undefined =>
+    defOf(defId)?.sidedBody && options.bodySideFor?.(doc.value, defId, points) === -1
+      ? -1
+      : undefined;
+  /** A placement result with the new part's side applied: one undo step. */
+  const withSide = (
+    r: Result<{ doc: CircuitDocument; partId: string }, EditError>,
+    side: -1 | undefined,
+  ): Result<{ doc: CircuitDocument; partId: string }, EditError> => {
+    if (!r.ok || side === undefined) return r;
+    const s = setBodySide(r.value.doc, r.value.partId, side);
+    return s.ok ? { ok: true, value: { doc: s.value, partId: r.value.partId } } : s;
+  };
 
   /** Ghost and edit for a new part anchored at the hole nearest `at`. */
   function newPartGhost(
@@ -217,6 +286,7 @@ export function createEditor(
     const anchor = pointOf(anchorHole) ?? { x: Math.round(at.x), y: Math.round(at.y) };
     const p = placeAt(doc.value, def, anchor, rotation);
     const points = footprintAt(def, anchor, rotation);
+    const side = sideAt(defId, points);
     return {
       ghost: {
         kind: 'part',
@@ -224,13 +294,17 @@ export function createEditor(
         defId,
         rotation,
         points,
+        ...(side ? { bodySide: side } : {}),
         valid: p.valid && anchorHole !== null,
       },
       focus: anchorHole,
       edit:
         p.valid && anchorHole !== null
           ? () => {
-              const r = placePart(doc.value, catalog, defId, anchor, rotation, reserved());
+              const r = withSide(
+                placePart(doc.value, catalog, defId, anchor, rotation, reserved()),
+                side,
+              );
               if (!r.ok) return r;
               selection.value = { kind: 'part', id: r.value.partId };
               return { ok: true, value: r.value.doc };
@@ -259,6 +333,7 @@ export function createEditor(
       return { ghost: g.ghost, edit: g.edit };
     }
     const p = legsAt(doc.value, def, from, pointOf(hole) ?? at);
+    const side = sideAt(defId, p.points);
     return {
       ghost: {
         kind: 'part',
@@ -266,11 +341,15 @@ export function createEditor(
         defId,
         rotation: p.rotation,
         points: p.points,
+        ...(side ? { bodySide: side } : {}),
         valid: p.valid,
         ...(def.flexibleLeads ? { body: defaultBody(p.points) } : {}),
       },
       edit: () => {
-        const r = placePartLegs(doc.value, catalog, defId, from, pointOf(hole) ?? at, reserved());
+        const r = withSide(
+          placePartLegs(doc.value, catalog, defId, from, pointOf(hole) ?? at, reserved()),
+          side,
+        );
         if (!r.ok) return r;
         selection.value = { kind: 'part', id: r.value.partId };
         return { ok: true, value: r.value.doc };
@@ -332,6 +411,33 @@ export function createEditor(
             p.valid && (delta.dx !== 0 || delta.dy !== 0)
               ? () => movePart(current, catalog, part.id, delta)
               : null,
+        };
+      }
+      case 'body': {
+        // Only the body moves; the legs stay in their holes (REQ-LAY-006).
+        const part = current.parts[t.partId];
+        const from = part ? (options.domeAt?.(part) ?? null) : null;
+        if (!part || !from) return { ...d, ghost: null, edit: null, focus: null };
+        const r = bendBody(current, catalog, part.id, {
+          x: from.x + at.x - d.start.x,
+          y: from.y + at.y - d.start.y,
+        });
+        const body = r.ok ? r.value.parts[part.id]?.body : undefined;
+        if (!r.ok || !body) return { ...d, ghost: null, edit: null, focus: null };
+        const changed = body.x !== from.x || body.y !== from.y;
+        return {
+          ...d,
+          ghost: {
+            kind: 'part',
+            partId: part.id,
+            defId: part.defId,
+            rotation: part.rotation,
+            points: pinPoints(part),
+            valid: true,
+            body,
+          },
+          focus: null,
+          edit: changed ? () => r : null,
         };
       }
       case 'leg': {
@@ -456,12 +562,7 @@ export function createEditor(
           edit:
             valid && hole !== null
               ? () => {
-                  const r = addWire(
-                    current,
-                    t.from,
-                    hole,
-                    defaultWireColor(t.from, hole, wirePalette.value),
-                  );
+                  const r = addRoutedWire(current, t.from, hole);
                   return r.ok ? { ok: true, value: r.value.doc } : r;
                 }
               : null,
@@ -499,6 +600,7 @@ export function createEditor(
     selection,
     drag,
     hoverGhost,
+    hoverItem,
     wirePalette,
     meter,
     meterConfig,
@@ -643,6 +745,13 @@ export function createEditor(
       const from = pointOf(t.first);
       return from ? editor.placeAt(from) : false;
     },
+    /** Re-routes every wire the player may edit, as one undo step (REQ-LAY-008). */
+    tidy() {
+      const d = doc.value;
+      const r = tidyWires(d, options.bodyRects?.(d) ?? [], options.locked?.() ?? new Set());
+      if (r.ok && JSON.stringify(r.value.wires) === JSON.stringify(d.wires)) return;
+      apply(r);
+    },
     /** Wiring tool: first tap picks the start, second tap adds the wire (REQ-INT-012). */
     wireTap(at: Point) {
       const t = tool.value;
@@ -662,7 +771,7 @@ export function createEditor(
         hoverGhost.value = null;
         return;
       }
-      const r = addWire(doc.value, t.from, hole, defaultWireColor(t.from, hole, wirePalette.value));
+      const r = addRoutedWire(doc.value, t.from, hole);
       if (r.ok) {
         history.value = commit(history.value, r.value.doc);
         tool.value = { kind: 'wiring', from: null };
@@ -674,9 +783,11 @@ export function createEditor(
     // ── Dragging ───────────────────────────────────────────────────────
     beginDrag(target: DragTarget, at: Point) {
       // A locked battery's body may still move: that changes nothing in the circuit (REQ-LES-010).
+      // So may a locked LED's dome be bent (REQ-LAY-006).
       const bodyOnly =
-        target.kind === 'part' &&
-        !!defOf(doc.value.parts[target.partId]?.defId ?? '')?.flexibleLeads;
+        target.kind === 'body' ||
+        (target.kind === 'part' &&
+          !!defOf(doc.value.parts[target.partId]?.defId ?? '')?.flexibleLeads);
       const lockedId = bodyOnly
         ? undefined
         : target.kind === 'part' || target.kind === 'leg'
@@ -701,7 +812,7 @@ export function createEditor(
         menu.value = null;
         hoverGhost.value = null;
         drag.value = dragUpdate(d, at);
-        if (target.kind === 'part' || target.kind === 'leg')
+        if (target.kind === 'part' || target.kind === 'leg' || target.kind === 'body')
           selection.value = { kind: 'part', id: target.partId };
         if (target.kind === 'wire-end' || target.kind === 'bend' || target.kind === 'wire-middle') {
           selection.value = { kind: 'wire', id: target.wireId };
@@ -827,7 +938,7 @@ export function createEditor(
     /** Replaces the document without history (tests, lessons later). */
     resetDocument(next: CircuitDocument) {
       batch(() => {
-        history.value = createHistory(next);
+        history.value = createHistory(routeMarked(next));
         selection.value = null;
         generation.value++;
       });

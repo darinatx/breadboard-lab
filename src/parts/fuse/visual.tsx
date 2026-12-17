@@ -1,9 +1,25 @@
-import { add, angleDeg, defineVisual, dist, fmt, mid, unit } from '../../render/visual.ts';
+import {
+  add,
+  angleDeg,
+  boxesAround,
+  defineVisual,
+  dist,
+  fmt,
+  mid,
+  unit,
+} from '../../render/visual.ts';
 import { Leg, LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 /** A glass tube with metal caps and a thin wire inside (REQ-FAIL-010). */
 export default defineVisual({
   kind: 'fuse',
+  bodyRects(pins) {
+    const a = pins['1'];
+    const b = pins['2'];
+    if (!a || !b) return [];
+    const half = Math.min(2.6, Math.max(dist(a, b) - 0.6, 1.2)) / 2;
+    return boxesAround(mid(a, b), unit(a, b), half, 0.42);
+  },
   Body(p) {
     const a = p.pins['1'];
     const b = p.pins['2'];

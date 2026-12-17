@@ -35,6 +35,11 @@ export interface PlacedPart {
   pinHoles: Record<string, HoleKey | null>;
   /** Board-unit position of the body, for parts with flexible leads (battery). */
   body?: Point;
+  /**
+   * Which side of its legs a one-sided body (LED) sits on: 1 = left of the first pin → second
+   * pin direction, -1 = right. Absent = the kind's default (REQ-LAY-006).
+   */
+  bodySide?: 1 | -1;
 }
 
 export interface Wire {
@@ -44,6 +49,10 @@ export interface Wire {
   color: WireColor;
   /** Visual only: never affects connectivity (REQ-INT-014). */
   bendPoints: Point[];
+  /** True when bendPoints came from the router; a hand bend clears it (REQ-LAY-007). */
+  routed?: boolean;
+  /** Lesson files only: route this wire when the document loads (REQ-LAY-011). */
+  route?: boolean;
 }
 
 export interface CircuitDocument {

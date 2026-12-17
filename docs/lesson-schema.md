@@ -47,7 +47,12 @@ A lesson's `chapter` and `order` must match its place in the index (`order` coun
 }
 ```
 
-Ghost ids must not clash with start ids. The start circuit plus the ghost must complete the lesson; the content test checks it. `meter` is optional and shows where the probes go.
+Ghost ids must not clash with start ids. The start circuit plus the ghost must complete the lesson; the content test checks it. `meter` is optional and shows where the probes go. Ghost wires are routed around the parts when drawn, so give them `"bendPoints": []`.
+
+Two optional layout fields, in `start.doc` and in the ghost:
+
+- On a wire, `"route": true` routes it around the parts when the lesson starts. Without it, the wire keeps the `bendPoints` the file gives it.
+- On an LED, `"bodySide": -1` puts the dome on the other side of its legs. Use it when the dome would sit on another part.
 
 ## Steps lessons
 
@@ -209,7 +214,7 @@ Every lesson is reviewed against this list (REQ-LES-025):
 7. **Assume only earlier lessons.** Chapters 2–4 may use what Chapter 1 taught, and nothing else.
 8. **Wires to a rail run straight across.** A wire, probe or marked pair from a row to a rail uses the rail hole level with that row (`bottom-:9` beside row 12). Rail holes come in groups of five with a gap, so where the rail has none beside the row, use the next hole along. The content test enforces it.
 9. **Claim only what the simulation shows.** A backwards LED *stays dark*. Don't say it blocks the current or is a one-way door: on 9 V it breaks down past its 5 V reverse limit and current flows backwards, which the inspector shows. The content test rejects those phrases.
-10. **Parts don't overlap, and wires leave the player's holes clear.** A wire is drawn straight between its ends, over every hole in between, so end a row's wire at the hole nearest its rail (a or j). No starting wire may cross a hole a step marks or the ghost uses. In a starting circuit, no part's body may cover another's. Remember an LED's dome sits beside its legs, on a side that swaps when the LED is reversed. The E2E lesson tests check it.
+10. **Parts don't overlap, and wires leave the player's holes clear.** A starting wire is drawn as the file gives it, over every hole in between, so end a row's wire at the hole nearest its rail (a or j), or mark it `"route": true`. No starting wire may cross a hole a step marks or the ghost uses. In a starting circuit or a ghost, no part's body may cover another's: an LED's dome sits beside its legs, so use `"bodySide": -1` when it would land on a part. The content test checks bodies (REQ-LAY-011); the E2E lesson tests check holes.
 11. **A step checked by the circuit says to press Run** in its own text. The step card adds no reminder of its own.
 12. **Numbers in recaps come from the player's own circuit** (`{{LED1.current}}`), only where they're meaningful at the end.
 13. **Say what icon buttons look like.** On a wide screen the inspector's Delete and Flip are icons; on a phone they're words. Name the button and its look: "press **Delete** (the trash can)", "press **Flip** (the ⇄ arrows)". The content test checks this.

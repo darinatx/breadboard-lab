@@ -1,8 +1,15 @@
-import { add, angleDeg, defineVisual, fmt, unit } from '../../render/visual.ts';
+import { add, angleDeg, boxesAround, defineVisual, fmt, unit } from '../../render/visual.ts';
 import { LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 export default defineVisual({
   kind: 'slide-switch',
+  bodyRects(pins) {
+    const a = pins['a'];
+    const c = pins['common'];
+    const b = pins['b'];
+    if (!a || !c || !b) return [];
+    return boxesAround(c, unit(a, b), 1.6, 0.7);
+  },
   Body(p) {
     const a = p.pins['a'];
     const c = p.pins['common'];

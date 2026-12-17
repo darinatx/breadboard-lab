@@ -9,8 +9,8 @@ import { holePoint } from '../circuit/geometry.ts';
 import type { CircuitDocument } from '../circuit/document.ts';
 import type { Figure } from '../lessons/schema.ts';
 import type { AppStore } from '../store/appStore.ts';
-import { BoardBase, HoleGrid } from './boardLayers.tsx';
-import { PartsLayer, WiresLayer } from './sceneLayers.tsx';
+import { BoardBase, BoardLabels, HoleGrid } from './boardLayers.tsx';
+import { EndsLayer, PartsLayer, WiresLayer } from './sceneLayers.tsx';
 import type { Rotation } from './viewport.ts';
 
 /** Room either side of the figure's rows, in board units: enough for the column letters by row 1. */
@@ -92,14 +92,16 @@ export function BoardFigure(props: {
         preserveAspectRatio="xMidYMid meet"
       >
         <g transform={rotation === 0 ? undefined : 'matrix(0 1 -1 0 0 0)'}>
-          <BoardBase rotation={rotation} splitRails={false} />
+          <BoardBase splitRails={false} />
           <HoleGrid />
           {figure.showStart && store && start && (
             <>
               <WiresLayer store={store} doc={start} />
               <PartsLayer store={store} doc={start} />
+              <EndsLayer store={store} doc={start} />
             </>
           )}
+          <BoardLabels rotation={rotation} />
         </g>
         {badges.map((b) => (
           <g key={b.n} class="figure__badge">

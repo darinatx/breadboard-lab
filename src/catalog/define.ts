@@ -84,6 +84,8 @@ export interface PartDef {
   polarized?: boolean;
   /** Leads can go to any hole (battery); the body is drawn at `PlacedPart.body`. */
   flexibleLeads?: boolean;
+  /** The body sits to one side of its legs (LED) and can go on either (REQ-LAY-006). */
+  sidedBody?: boolean;
   /** Not shown in the parts bin (instruments). */
   hidden?: boolean;
   /** Instrument parts stay connected when the power is off (ADR-009). */

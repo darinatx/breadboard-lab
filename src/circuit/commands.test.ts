@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { testCatalog } from '../../tests/helpers/testCatalog.ts';
 import { buildNetlist } from '../sim/netlist/build.ts';
 import {
+  bendBody,
   addBend,
   addWire,
   defaultWireColor,
@@ -18,7 +19,9 @@ import {
   rotatePart,
   setVariant,
   setWireColor,
+  tidyWires,
 } from './commands.ts';
+import { randomBuild } from '../../tests/helpers/randomBuild.ts';
 import { emptyCircuit, type CircuitDocument } from './document.ts';
 import { holePoint } from './geometry.ts';
 
@@ -208,5 +211,122 @@ describe('replace (Phase 4)', () => {
     expect(legs.partId).toBe('p2');
     const { doc, id } = withResistor();
     expect(must(replacePart(doc, id, ['p7'])).partId).toBe('p8');
+  });
+});
+
+describe('layout fields (Phase 5b §3)', () => {
+  const routed = (): CircuitDocument => {
+    const { doc, wireId } = must(addWire(emptyCircuit(), 'a1', 'a9', 'green'));
+    const w = doc.wires[wireId];
+    if (!w) throw new Error('no wire');
+    return {
+      ...doc,
+      wires: { [wireId]: { ...w, bendPoints: [{ x: 3, y: 7 }], routed: true } },
+    };
+  };
+  const wireOf = (d: CircuitDocument) => Object.values(d.wires)[0];
+
+  it('REQ-LAY-007: adding, moving or removing a bend by hand clears routed', () => {
+    const doc = routed();
+    const id = Object.keys(doc.wires)[0] ?? '';
+    expect(wireOf(must(addBend(doc, id, 0, { x: 2, y: 7 })))?.routed).toBeUndefined();
+    expect(wireOf(must(moveBend(doc, id, 0, { x: 4, y: 7 })))?.routed).toBeUndefined();
+    expect(wireOf(must(removeBend(doc, id, 0)))?.routed).toBeUndefined();
+  });
+
+  it('REQ-LAY-007: recoloring keeps a routed wire routed', () => {
+    const doc = routed();
+    const id = Object.keys(doc.wires)[0] ?? '';
+    expect(wireOf(must(setWireColor(doc, id, 'blue')))?.routed).toBe(true);
+  });
+});
+
+describe('tidyWires (Phase 5b §5 Tidy)', () => {
+  it('REQ-LAY-008: Tidy changes only bends, so the netlist is identical (200 builds)', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const doc = randomBuild(seed, 20, 20);
+      const r = tidyWires(doc, []);
+      expect(r.ok, `seed ${seed}`).toBe(true);
+      if (!r.ok) continue;
+      const nodes = (d: CircuitDocument) => {
+        const n = buildNetlist(d, testCatalog);
+        return JSON.stringify([n.nodeHoles, n.devices.map((x) => x.terminals)]);
+      };
+      expect(nodes(r.value), `seed ${seed}`).toBe(nodes(doc));
+      const shape = (d: CircuitDocument) =>
+        Object.values(d.wires).map((w) => [w.id, w.from, w.to, w.color]);
+      expect(shape(r.value)).toEqual(shape(doc));
+      expect(r.value.parts).toEqual(doc.parts);
+    }
+  });
+});
+
+describe('wire colors (Phase 5b)', () => {
+  it('REQ-LAY-010: + rail ends make red, − rail ends black, others the chosen color', () => {
+    expect(defaultWireColor('top+:3', 'c10', 'green')).toBe('red');
+    expect(defaultWireColor('c10', 'bottom+:7', 'green')).toBe('red');
+    expect(defaultWireColor('top-:3', 'c10', 'green')).toBe('black');
+    expect(defaultWireColor('c10', 'bottom-:7', 'blue')).toBe('black');
+    expect(defaultWireColor('c10', 'c20', 'yellow')).toBe('yellow');
+    // + to − is red (and a short the failure system reports).
+    expect(defaultWireColor('top+:3', 'top-:3', 'green')).toBe('red');
+  });
+
+  it('REQ-LAY-010: a recolored rail wire keeps its new color', () => {
+    const { doc, wireId } = must(addWire(emptyCircuit(), 'top+:3', 'c10', 'red'));
+    const blue = must(setWireColor(doc, wireId, 'blue'));
+    expect(blue.wires[wireId]?.color).toBe('blue');
+    expect(must(addBend(blue, wireId, 0, { x: 3, y: 8 })).wires[wireId]?.color).toBe('blue');
+  });
+});
+
+describe('body side (Phase 5b §5)', () => {
+  const led = () => {
+    const r = must(placePartLegs(emptyCircuit(), testCatalog, 'led-red', at('d10'), at('d11')));
+    return { doc: r.doc, id: r.partId };
+  };
+
+  it('REQ-LAY-006: flipping an LED keeps its body on the same side of the board', () => {
+    const { doc, id } = led();
+    expect(doc.parts[id]?.bodySide).toBeUndefined();
+    const flipped = must(flipPart(doc, testCatalog, id));
+    expect(flipped.parts[id]?.bodySide).toBe(-1);
+    expect(must(flipPart(flipped, testCatalog, id)).parts[id]?.bodySide).toBeUndefined();
+  });
+});
+describe('bending the body (Phase 5b §5)', () => {
+  const led = () => {
+    const r = must(placePartLegs(emptyCircuit(), testCatalog, 'led-red', at('d10'), at('d11')));
+    return { doc: r.doc, id: r.partId };
+  };
+
+  it('REQ-LAY-006: bending moves only the dome; the legs stay in their holes', () => {
+    const { doc, id } = led();
+    const bent = must(bendBody(doc, testCatalog, id, { x: 12.04, y: 9.97 }));
+    expect(bent.parts[id]?.body).toEqual({ x: 12, y: 10 });
+    expect(bent.parts[id]?.pinHoles).toEqual(doc.parts[id]?.pinHoles);
+  });
+
+  it("REQ-LAY-006: bending holds the dome within the legs' reach", () => {
+    const { doc, id } = led();
+    expect(must(bendBody(doc, testCatalog, id, { x: 20, y: 11 })).parts[id]?.body).toEqual({
+      x: 13.5,
+      y: 11,
+    });
+  });
+
+  it('REQ-LAY-006: only a part with a one-sided body can be bent', () => {
+    const r = must(
+      placePartLegs(emptyCircuit(), testCatalog, 'resistor-470', at('d10'), at('d14')),
+    );
+    expect(bendBody(r.doc, testCatalog, r.partId, { x: 12, y: 9 }).ok).toBe(false);
+  });
+
+  it('REQ-LAY-006: flipping keeps a bent dome where it is; moving carries it along', () => {
+    const { doc, id } = led();
+    const bent = must(bendBody(doc, testCatalog, id, { x: 12, y: 10 }));
+    expect(must(flipPart(bent, testCatalog, id)).parts[id]?.body).toEqual({ x: 12, y: 10 });
+    const moved = must(movePart(bent, testCatalog, id, { dx: 3, dy: 0 }));
+    expect(moved.parts[id]?.body).toEqual({ x: 15, y: 10 });
   });
 });

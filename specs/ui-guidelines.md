@@ -24,6 +24,9 @@
 | 2026-12-16 | Bin row: the battery icon shows the chosen battery's voltage. | Phase 5 exit-review demo: in lesson 2.4 the bin's battery icon said "9V" beside "AA×4 · 6 V", while the intro said "4 × AA pack" |
 | 2026-12-16 | Meter card: always fits inside the board area. | Phase 5 exit-review demo: in lesson 3.1 at 800 px with the bin open, the 300 px card ran 45 px under the bin, hiding its title, Off and half the red probe dock |
 | 2026-12-16 | Meter card: probe chip text on one line; the chips stack when they don't fit side by side. | Phase 5 exit-review demo: in the narrowed card in lesson 3.1, "+ rail, row 5" wrapped onto two centred lines |
+| 2026-12-16 | Mode banner entry (a second action, e.g. Tidy; short status text); Menu's Here section; Faded state with `--fade`. | Phase 5b design (REQ-LAY-002, 003, 008) |
+| 2026-12-16 | **Board handle** row: wire end and bend handles, and an LED's dome bend handle. | Phase 5b design (REQ-LAY-006) |
+| 2026-12-16 | Board handle: a body's handle is a **move grip** (light disc, four-way arrow), not a yellow dot like leg and wire ends. | Exit-review demo: the dot didn't read as "hold here to move the LED" |
 
 These rules exist so every screen looks like part of one app. A UI change that breaks a rule needs this file changed first, with a changelog row, just like a spec.
 
@@ -86,7 +89,8 @@ Each of these has one implementation (a component or a CSS class) and every surf
 | **Segmented control** | For 2–5 exclusive choices (meter mode). Equal widths, the chosen segment filled. |
 | **Tile** | `--surface-2`, `--radius-sm`, `--space-1`/`--space-2` padding. Label (`--text-xs`, `--muted`) over value (`--text-md`, 600). Never narrower than its value; tiles wrap instead. |
 | **Row (label / value)** | Label left in `--muted`, value right, tabular numbers. Replaces every bullet list. |
-| **Menu / popover** | `--surface-1`, `--radius-md`, `--shadow`. Rows `--touch` tall on touch, 32 px with a fine pointer. A row may show its shortcut as a keycap on the right. |
+| **Menu / popover** | `--surface-1`, `--radius-md`, `--shadow`. Rows `--touch` tall on touch, 32 px with a fine pointer. A row may show its shortcut as a keycap on the right. A board item's menu may end with a **Here** section (Section heading) listing every part and wire under that point, the selected one marked with a check. |
+| **Mode banner** | Floating `--surface-1` panel at the board's top-left (below the zoom buttons when narrow), `--accent` outline: the mode's instruction (`--text-sm`), then at most two Buttons on the right, secondary then ghost (e.g. **Tidy** then **Done** in wire mode). A short Status text may replace the instruction for 2 s, then the instruction returns. |
 | **Keycap** | `--surface-2`, `--radius-sm`, `--text-xs`, monospace digits. Every shortcut is shown as a keycap, never as prose. |
 | **Card** (notification) | A panel with a status stripe or icon in its status color; headline in `--fg`, not colored text; one primary action. |
 | **Icon** | One 20 × 20 stroke set (`src/ui/kit/icons.tsx`), `currentColor`, decorative (`aria-hidden`); the button carries the name. Stop is the one filled icon (`--danger`). |
@@ -102,6 +106,7 @@ Each of these has one implementation (a component or a CSS class) and every surf
 | **Lesson strip** (phone) | A Status-pill-style bar under the header: tick count ("1 of 2") and the next unmet objective on one line, ellipsized. Tapping it opens the lesson sheet. |
 | **Setting row with action** | A Setting row whose right side is a secondary Button instead of a Switch (e.g. Reset progress). |
 | **Step card** | Section heading "Step 2 of 6"; step text (`--text-md`); optional Board figure; optional tip in Status text (`--muted`); live line as in Checklist row. No separate Run reminder: a circuit step's own text says to press **Run**. An info step ends with **Next** as the one primary Button, which stays in view: when the panel scrolls, it sticks to the panel's bottom edge. Finished steps sit above it as compact Checklist rows. |
+| **Board handle** | A round grip on a selected board item: a wire's ends, a wire's bends, an LED's dome bend handle. A wire's end and bend handles are 0.4-unit dots with an `--accent` ring, above the item. A handle that moves a part's body (an LED's dome) must not look like those dots, which mark holes and ends: it is a **move grip**, a 0.5-unit `--fg` disc with an `--accent` ring and a four-way arrow in `--bg` inside. Its hit area is at least 22 CSS px in radius at any zoom, so it is `--touch` across on a phone. Shown only while the item is selected, never while something is being dragged. |
 | **Board marker** | On the board, not a control: a hole ring in `--accent`, pulsing over 1.2 s (static under reduced motion); a part outline as a dashed rounded rectangle around the part as drawn (body, legs and leads), measured from the board, with the pins' box as a fallback. Never takes input, `aria-hidden`; the step text names the same place in words. |
 | **Board figure** | A cropped drawing of the real board inside a Dialog, Step card or Sheet: full available width, at most 240 px tall, numbered badges (20 px circles, `--accent` fill, `--on-accent` digits) on their targets, and a numbered caption list under it, which is also its text alternative. Never interactive. |
 
@@ -127,6 +132,7 @@ Each of these has one implementation (a component or a CSS class) and every surf
 - **Selected / active:** accent outline (tools) or accent fill (segments, switches). Running uses the same active style on Run/Stop plus a running indicator on the board, so it never looks like just another toggle.
 - **Hover** lightens to `--surface-2`; **focus** is a 2 px accent ring, always visible with the keyboard.
 - **Disabled** is 45% opacity and not focusable.
+- **Faded** (board items under a focused one): `--fade` opacity (35%); leg and wire ends never fade.
 - **Status:** within limit `--ok`, from 80% `--warn`, over limit or damaged `--danger`.
 
 ## 7. Motion

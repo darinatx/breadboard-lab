@@ -3,7 +3,7 @@ import { catalog } from '../catalog/index.ts';
 import { registeredVisualKinds, visualFor } from './visualRegistry.ts';
 
 describe('visual registry', () => {
-  it('REQ-CMP-010: every part kind shown in the bin has a visual', () => {
+  it('REQ-CMP-010, REQ-LAY-001: every part kind shown in the bin has a visual that declares its body', () => {
     const shown = catalog
       .kinds()
       .filter((d) => !d.hidden)
@@ -20,5 +20,7 @@ describe('visual registry', () => {
     ]);
     for (const kind of shown) expect(visualFor(kind)?.kind).toBe(kind);
     expect(registeredVisualKinds()).toEqual(shown);
+    // Every visual says where its body is (REQ-LAY-001, ADR-014).
+    for (const kind of shown) expect(typeof visualFor(kind)?.bodyRects, kind).toBe('function');
   });
 });

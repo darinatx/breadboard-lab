@@ -1,4 +1,6 @@
 :root {
+  /* Items under a focused one (REQ-LAY-002; guidelines §6 Faded). */
+  --fade: 0.35;
   /* UI tokens (specs/ui-guidelines.md §2). */
   --space-1: 4px;
   --space-2: 8px;
@@ -396,6 +398,13 @@ button {
   stroke-width: 0.14;
 }
 
+.board__label-back {
+  fill: var(--bb-body);
+  opacity: 0.85;
+}
+.board__labels {
+  pointer-events: none;
+}
 .board__label {
   fill: var(--bb-label);
   font-size: 0.55px;
@@ -601,6 +610,14 @@ button {
 .wire[data-color='white'] .wire__line {
   filter: drop-shadow(0 0 0.04px #555);
 }
+/* Where this wire crosses an earlier one, a band in the board's color separates them
+   (REQ-LAY-009): 1.6 × the wire's width. */
+.wire__crossing {
+  stroke: var(--bb-body);
+  stroke-width: 0.48;
+  stroke-linecap: butt;
+  pointer-events: none;
+}
 .wire__hit {
   stroke: transparent;
   stroke-width: 1.1;
@@ -608,6 +625,25 @@ button {
 }
 .wire__end {
   fill: #9aa0a8;
+}
+/* Ends are drawn once, above every body (REQ-LAY-001; ADR-014). In the wire and part layers
+   they stay as invisible hit targets. */
+.parts .part__leg-end,
+.wires .wire__end {
+  opacity: 0;
+}
+.ends {
+  pointer-events: none;
+}
+.is-faded {
+  opacity: var(--fade);
+}
+.end {
+  fill: #9aa0a8;
+}
+.end--selected.end--leg {
+  fill: var(--accent);
+  r: 0.3;
 }
 .wire--selected .wire__line {
   stroke-width: 0.42;
@@ -619,6 +655,30 @@ button {
 }
 .wire__handle--bend {
   fill: var(--accent);
+}
+.wire__handle {
+  pointer-events: none;
+}
+/* The move grip on a body (an LED's dome): not a yellow dot like the ends (ui-guidelines). */
+.board-handle--grip {
+  fill: var(--fg);
+  stroke: var(--accent);
+  stroke-width: 0.1;
+  pointer-events: none;
+}
+.board-handle__arrows {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 0.07;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+/* A board handle's touch area: invisible, at least 22 CSS px in radius (ui-guidelines). */
+.board-handle__hit {
+  fill: none;
+  pointer-events: all;
+  cursor: grab;
 }
 .wire--ghost {
   opacity: 0.65;
@@ -1334,6 +1394,14 @@ button {
   .menu__item {
     min-height: var(--touch-fine);
   }
+}
+.menu__heading {
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 .menu__item:hover,
 .menu__item:focus-visible {

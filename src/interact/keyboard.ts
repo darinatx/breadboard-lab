@@ -102,6 +102,9 @@ export function handleEditKey(k: KeyLike, store: AppStore): boolean {
     case 'w':
       e.toggleWireMode();
       return true;
+    case 't':
+      e.tidy();
+      return true;
     case 'p':
       return pressSelected(k, store);
     case 'm':

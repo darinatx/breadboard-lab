@@ -159,6 +159,7 @@ const placedPart = obj({
   rotation: lit(0, 90, 180, 270),
   pinHoles: record(union(hole, lit(null))),
   body: opt(point),
+  bodySide: opt(lit(1, -1)),
 });
 
 const wire = obj({
@@ -167,6 +168,9 @@ const wire = obj({
   to: hole,
   color: lit(...WIRE_COLORS),
   bendPoints: arr(point),
+  routed: opt(bool()),
+  /** Route this wire when the lesson starts, instead of keeping the shape given here. */
+  route: opt(bool()),
 });
 
 export const documentSchema = obj({
