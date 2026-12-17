@@ -5,6 +5,11 @@ import { holePoint } from '../circuit/geometry.ts';
 import { pinPoints } from '../circuit/placement.ts';
 import type { AppStore } from '../store/appStore.ts';
 import type { Ghost } from '../store/editor.ts';
+import { useMemo } from 'preact/hooks';
+import { handleBeside, probeLean } from '../circuit/layout.ts';
+import { crossingsOf, type Crossing } from './crossings.ts';
+import { bodyRectsOf } from './layout.ts';
+import type { FocusItem } from './focus.ts';
 import { fmt, type Appearance } from './visual.ts';
 import { visualFor } from './visualRegistry.ts';
 
@@ -22,7 +27,71 @@ export const WIRE_HEX: Record<WireColor, string> = {
 const pathOf = (from: Point, bends: readonly Point[], to: Point) =>
   [from, ...bends, to].map((p, i) => `${i === 0 ? 'M' : 'L'} ${fmt(p.x)} ${fmt(p.y)}`).join(' ');
 
+/** A board handle's touch radius in board units: at least 22 CSS px (ui-guidelines Board handle). */
+export function handleHitR(store: AppStore): number {
+  const scale = store.viewport.value.scale;
+  // 23, not 22: the radius is rounded to 0.001 units when drawn.
+  return Math.max(0.45, scale > 0 ? 23 / scale : 0.45);
+}
+
+/**
+ * A round grip on a selected board item (ui-guidelines Board handle): the dot as drawn, and an
+ * invisible, larger circle that takes the pointer.
+ */
+function BoardHandle(props: {
+  at: Point;
+  region: string;
+  r: number;
+  hitR: number;
+  bend?: boolean;
+}) {
+  return (
+    <>
+      <circle
+        class={`wire__handle${props.bend ? ' wire__handle--bend' : ''}`}
+        cx={fmt(props.at.x)}
+        cy={fmt(props.at.y)}
+        r={props.r}
+      />
+      <circle
+        class="board-handle__hit"
+        data-region={props.region}
+        cx={fmt(props.at.x)}
+        cy={fmt(props.at.y)}
+        r={fmt(props.hitR)}
+      />
+    </>
+  );
+}
+
+/** A four-way arrow, 0.3 units from center to tip (ui-guidelines Board handle: move grip). */
+const ARROWS = (() => {
+  const t = 0.3; // tip
+  const h = 0.11; // arrowhead size
+  return [
+    `M${-t} 0H${t}M0 ${-t}V${t}`,
+    `M${t - h} ${-h}L${t} 0L${t - h} ${h}`,
+    `M${-t + h} ${-h}L${-t} 0L${-t + h} ${h}`,
+    `M${-h} ${t - h}L0 ${t}L${h} ${t - h}`,
+    `M${-h} ${-t + h}L0 ${-t}L${h} ${-t + h}`,
+  ]
+    .join('')
+    .replace(/-?\d*\.\d+/g, (n) => String(Number(Number(n).toFixed(3))));
+})();
+
+/** The handle that moves a part's body: a light disc with a four-way arrow (REQ-LAY-006). */
+function MoveGrip(props: { at: Point }) {
+  return (
+    <g transform={`translate(${fmt(props.at.x)} ${fmt(props.at.y)})`}>
+      <circle class="board-handle--grip" r={0.5} />
+      <path class="board-handle__arrows" d={ARROWS} />
+    </g>
+  );
+}
+
 export function WireShape(props: {
+  /** Touch radius of the end and bend handles, in board units. */
+  hitR?: number;
   id?: string;
   from: Point;
   to: Point;
@@ -32,6 +101,7 @@ export function WireShape(props: {
   ghost?: 'ok' | 'bad';
 }) {
   const d = pathOf(props.from, props.bends, props.to);
+  const hit = props.hitR ?? 0.45;
   return (
     <g
       class={`wire${props.selected ? ' wire--selected' : ''}${props.ghost ? ` wire--ghost wire--ghost-${props.ghost}` : ''}`}
@@ -44,29 +114,10 @@ export function WireShape(props: {
       <circle class="wire__end" cx={fmt(props.to.x)} cy={fmt(props.to.y)} r={0.2} />
       {props.selected && !props.ghost && (
         <>
-          <circle
-            class="wire__handle"
-            data-region="end:from"
-            cx={fmt(props.from.x)}
-            cy={fmt(props.from.y)}
-            r={0.45}
-          />
-          <circle
-            class="wire__handle"
-            data-region="end:to"
-            cx={fmt(props.to.x)}
-            cy={fmt(props.to.y)}
-            r={0.45}
-          />
+          <BoardHandle at={props.from} region="end:from" r={0.45} hitR={hit} />
+          <BoardHandle at={props.to} region="end:to" r={0.45} hitR={hit} />
           {props.bends.map((b, i) => (
-            <circle
-              key={i}
-              class="wire__handle wire__handle--bend"
-              data-region={`bend:${i}`}
-              cx={fmt(b.x)}
-              cy={fmt(b.y)}
-              r={0.4}
-            />
+            <BoardHandle key={i} at={b} region={`bend:${i}`} r={0.4} hitR={hit} bend />
           ))}
         </>
       )}
@@ -74,8 +125,35 @@ export function WireShape(props: {
   );
 }
 
-export function WiresLayer(props: { store: AppStore; doc: CircuitDocument }) {
+/** What the focus layer lifts, and what it fades (REQ-LAY-002). */
+export interface Focus {
+  item: FocusItem;
+  faded: ReadonlySet<string>;
+}
+const NO_FOCUS: Focus = { item: null, faded: new Set() };
+
+/** A board-colored band under the upper wire where it crosses another (REQ-LAY-009). */
+function CrossingOutlines(props: { at: readonly Crossing[] }) {
+  return (
+    <>
+      {props.at.map((c, i) => (
+        <line
+          key={i}
+          class="wire__crossing"
+          x1={fmt(c.at.x - c.along.x * c.half)}
+          y1={fmt(c.at.y - c.along.y * c.half)}
+          x2={fmt(c.at.x + c.along.x * c.half)}
+          y2={fmt(c.at.y + c.along.y * c.half)}
+        />
+      ))}
+    </>
+  );
+}
+
+export function WiresLayer(props: { store: AppStore; doc: CircuitDocument; focus?: Focus }) {
   const { store, doc } = props;
+  const focus = props.focus ?? NO_FOCUS;
+  const crossings = useMemo(() => crossingsOf(doc), [doc]);
   const sel = store.editor.selection.value;
   const dragging = store.editor.drag.value?.ghost;
   const hidden = dragging?.kind === 'wire' ? dragging.wireId : null;
@@ -83,21 +161,71 @@ export function WiresLayer(props: { store: AppStore; doc: CircuitDocument }) {
     <g class="wires">
       {Object.values(doc.wires).map((w: Wire) => {
         if (w.id === hidden) return null;
+        if (focus.item?.kind === 'wire' && focus.item.id === w.id) return null;
         const from = holePoint(w.from);
         const to = holePoint(w.to);
         if (!from || !to) return null;
         return (
-          <WireShape
-            key={w.id}
-            id={w.id}
-            from={from}
-            to={to}
-            bends={w.bendPoints}
-            color={w.color}
-            selected={sel?.kind === 'wire' && sel.id === w.id}
-          />
+          <g key={w.id} class={focus.faded.has(w.id) ? 'is-faded' : undefined}>
+            <CrossingOutlines at={crossings.filter((c) => c.wireId === w.id)} />
+            <WireShape
+              id={w.id}
+              from={from}
+              to={to}
+              bends={w.bendPoints}
+              color={w.color}
+              selected={sel?.kind === 'wire' && sel.id === w.id}
+              hitR={handleHitR(store)}
+            />
+          </g>
         );
       })}
+    </g>
+  );
+}
+
+/** A leg end or wire end, drawn in the ends layer above every body (REQ-LAY-001). */
+export interface End {
+  at: Point;
+  kind: 'leg' | 'wire';
+  id: string;
+}
+
+/** Every inserted leg's hole and every wire's two holes. */
+export function endsOf(doc: CircuitDocument): End[] {
+  const out: End[] = [];
+  for (const part of Object.values(doc.parts))
+    for (const hole of Object.values(part.pinHoles)) {
+      const at = hole ? holePoint(hole) : null;
+      if (at) out.push({ at, kind: 'leg', id: part.id });
+    }
+  for (const w of Object.values(doc.wires))
+    for (const hole of [w.from, w.to]) {
+      const at = holePoint(hole);
+      if (at) out.push({ at, kind: 'wire', id: w.id });
+    }
+  return out;
+}
+
+/** The ends layer: never hit-tested; the visuals' own end regions stay for that (ADR-014). */
+export function EndsLayer(props: { store: AppStore; doc: CircuitDocument }) {
+  const { store, doc } = props;
+  const sel = store.editor.selection.value;
+  const g = store.editor.drag.value?.ghost;
+  const hidden = g?.kind === 'part' ? g.partId : g?.kind === 'wire' ? g.wireId : null;
+  return (
+    <g class="ends" aria-hidden="true">
+      {endsOf(doc).map((e, i) =>
+        e.id === hidden ? null : (
+          <circle
+            key={i}
+            class={`end end--${e.kind}${sel?.id === e.id ? ' end--selected' : ''}`}
+            cx={fmt(e.at.x)}
+            cy={fmt(e.at.y)}
+            r={e.kind === 'leg' ? 0.22 : 0.2}
+          />
+        ),
+      )}
     </g>
   );
 }
@@ -141,8 +269,9 @@ export function PartShape(props: {
   });
 }
 
-export function PartsLayer(props: { store: AppStore; doc: CircuitDocument }) {
+export function PartsLayer(props: { store: AppStore; doc: CircuitDocument; focus?: Focus }) {
   const { store, doc } = props;
+  const focus = props.focus ?? NO_FOCUS;
   const sel = store.editor.selection.value;
   const g = store.editor.drag.value?.ghost;
   const hidden = g?.kind === 'part' ? g.partId : null;
@@ -150,18 +279,20 @@ export function PartsLayer(props: { store: AppStore; doc: CircuitDocument }) {
     <g class="parts">
       {Object.values(doc.parts).map((part) => {
         if (part.id === hidden) return null;
+        if (focus.item?.kind === 'part' && focus.item.id === part.id) return null;
         const entry = store.catalog.variant(part.defId);
         if (!entry.ok) return null;
         return (
-          <PartShape
-            key={part.id}
-            store={store}
-            part={part}
-            entry={entry.value}
-            pins={pinPoints(part)}
-            body={part.body}
-            appearance={sel?.kind === 'part' && sel.id === part.id ? 'selected' : 'normal'}
-          />
+          <g key={part.id} class={focus.faded.has(part.id) ? 'is-faded' : undefined}>
+            <PartShape
+              store={store}
+              part={part}
+              entry={entry.value}
+              pins={pinPoints(part)}
+              body={part.body}
+              appearance={sel?.kind === 'part' && sel.id === part.id ? 'selected' : 'normal'}
+            />
+          </g>
         );
       })}
     </g>
@@ -169,6 +300,81 @@ export function PartsLayer(props: { store: AppStore; doc: CircuitDocument }) {
 }
 
 /** The dragged or placed item, drawn translucent (red when it can't go there). */
+/** The focused part or wire, drawn above everything but probes and ghosts (REQ-LAY-002). */
+export function FocusLayer(props: { store: AppStore; doc: CircuitDocument; focus: Focus }) {
+  const { store, doc, focus } = props;
+  const item = focus.item;
+  const sel = store.editor.selection.value;
+  const g = store.editor.drag.value?.ghost;
+  const hidden = g?.kind === 'part' ? g.partId : g?.kind === 'wire' ? g.wireId : null;
+  if (!item || item.id === hidden) return null;
+  if (item.kind === 'wire') {
+    const w = doc.wires[item.id];
+    const from = w ? holePoint(w.from) : null;
+    const to = w ? holePoint(w.to) : null;
+    if (!w || !from || !to) return null;
+    return (
+      <g class="focus">
+        <WireShape
+          id={w.id}
+          from={from}
+          to={to}
+          bends={w.bendPoints}
+          color={w.color}
+          selected={sel?.kind === 'wire' && sel.id === w.id}
+          hitR={handleHitR(store)}
+        />
+      </g>
+    );
+  }
+  const part = doc.parts[item.id];
+  const entry = part ? store.catalog.variant(part.defId) : null;
+  if (!part || !entry?.ok) return null;
+  // A selected part with a one-sided body gets a bend handle beside it (REQ-LAY-006).
+  const pins = pinPoints(part);
+  const dome =
+    !g && entry.value.def.sidedBody && sel?.kind === 'part' && sel.id === part.id
+      ? (visualFor(entry.value.def.kind)?.bodyAt?.(pins, part) ?? null)
+      : null;
+  const legs = Object.values(pins);
+  const legMid = legs.length
+    ? {
+        x: legs.reduce((t, p) => t + p.x, 0) / legs.length,
+        y: legs.reduce((t, p) => t + p.y, 0) / legs.length,
+      }
+    : null;
+  const grip = dome && legMid ? handleBeside(dome, legMid) : null;
+  return (
+    <g class="focus">
+      {/* The handle's touch area goes under the part, so a tap on the dome still reaches it. */}
+      {grip && (
+        <g data-dome-of={part.id}>
+          <circle
+            class="board-handle__hit"
+            data-region="dome"
+            cx={fmt(grip.x)}
+            cy={fmt(grip.y)}
+            r={fmt(handleHitR(store))}
+          />
+        </g>
+      )}
+      <PartShape
+        store={store}
+        part={part}
+        entry={entry.value}
+        pins={pinPoints(part)}
+        body={part.body}
+        appearance={sel?.kind === 'part' && sel.id === part.id ? 'selected' : 'normal'}
+      />
+      {grip && (
+        <g data-dome-of={part.id} class="dome-handle">
+          <MoveGrip at={grip} />
+        </g>
+      )}
+    </g>
+  );
+}
+
 export function GhostLayer(props: { store: AppStore; ghost: Ghost | null }) {
   const { store, ghost } = props;
   if (!ghost) return null;
@@ -183,6 +389,7 @@ export function GhostLayer(props: { store: AppStore; ghost: Ghost | null }) {
         label: '',
         rotation: ghost.rotation,
         pinHoles: {},
+        ...(ghost.bodySide ? { bodySide: ghost.bodySide } : {}),
       };
       return (
         <g class="ghost" data-ghost-valid={String(ghost.valid)}>
@@ -226,12 +433,20 @@ export function GhostLayer(props: { store: AppStore; ghost: Ghost | null }) {
   }
 }
 
-export function Probe(props: { color: 'red' | 'black'; at: Point; ghost?: boolean }) {
+export function Probe(props: {
+  color: 'red' | 'black';
+  at: Point;
+  /** Unit direction of the handle; defaults to the probe's usual lean (REQ-LAY-005). */
+  lean?: Point;
+  ghost?: boolean;
+}) {
   const { at, color } = props;
-  // Tip in the hole, handle angled up and away so it doesn't hide neighbouring holes.
-  const dir = color === 'red' ? -1 : 1;
-  const hx = at.x + dir * 1.2;
-  const hy = at.y - 2.4;
+  // Tip in the hole, handle leaning away so it doesn't hide what it measures.
+  const lean = props.lean ?? probeLean(at, [], color);
+  const SHAFT = 2.68;
+  const hx = at.x + lean.x * SHAFT;
+  const hy = at.y + lean.y * SHAFT;
+  const angle = (Math.atan2(lean.x, -lean.y) * 180) / Math.PI;
   return (
     <g
       class={`probe probe--${color}${props.ghost ? ' probe--ghost' : ''}`}
@@ -245,7 +460,7 @@ export function Probe(props: { color: 'red' | 'black'; at: Point; ghost?: boolea
         width={0.9}
         height={1.8}
         rx={0.3}
-        transform={`rotate(${dir * 25} ${fmt(hx)} ${fmt(hy)})`}
+        transform={`rotate(${fmt(angle)} ${fmt(hx)} ${fmt(hy)})`}
       />
       <circle class="probe__tip" cx={fmt(at.x)} cy={fmt(at.y)} r={0.3} />
     </g>
@@ -255,6 +470,10 @@ export function Probe(props: { color: 'red' | 'black'; at: Point; ghost?: boolea
 export function ProbesLayer(props: { store: AppStore }) {
   const m = props.store.editor.meter.value;
   const d = props.store.editor.drag.value?.target;
+  const doc = props.store.editor.doc.value;
+  const catalog = props.store.catalog;
+  // Recomputed when a probe's hole or the parts change, not while dragging (design §5 Probes).
+  const bodies = useMemo(() => [...bodyRectsOf(doc, catalog).values()].flat(), [doc, catalog]);
   if (m.mode === 'off') return null;
   return (
     <g class="probes">
@@ -262,7 +481,9 @@ export function ProbesLayer(props: { store: AppStore }) {
         const hole = m[color];
         if (hole === null || (d?.kind === 'probe' && d.color === color)) return null;
         const at = holePoint(hole);
-        return at ? <Probe key={color} color={color} at={at} /> : null;
+        return at ? (
+          <Probe key={color} color={color} at={at} lean={probeLean(at, bodies, color)} />
+        ) : null;
       })}
     </g>
   );

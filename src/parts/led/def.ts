@@ -22,6 +22,7 @@ export default definePart({
   ratings: { maxCurrent: 0.02, maxReverseVoltage: 5 },
   failure: { kind: 'burned-out', effect: 'open', sound: 'pop' },
   polarized: true,
+  sidedBody: true,
   labelPrefix: 'LED',
   footprint: { anode: { dx: 0, dy: 0 }, cathode: { dx: 1, dy: 0 } },
   maxSpan: 3,

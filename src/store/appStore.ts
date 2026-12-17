@@ -2,6 +2,7 @@
  * Central app store (ADR-004, ADR-005): the Phase 1 view slice, plus the Phase 3 editor and
  * simulation bridge (Phase 3 design §6). State changes only through actions.
  */
+import { bodyRectsOf, domeAt, sideWithRoom } from '../render/layout.ts';
 import { batch, computed, effect, signal } from '@preact/signals';
 import { createBoard, DEFAULT_BOARD_SPEC, type BoardSpec } from '../board/board.ts';
 import type { HoleKey } from '../board/keys.ts';
@@ -80,6 +81,9 @@ export function createAppStore(storage: KeyValueStorage | null = null, options: 
     locked: () => locked.value,
     allowance: () => allowance.value,
     onAction: (a) => session?.recordAction(a),
+    bodyRects: (d) => [...bodyRectsOf(d, catalog).values()].flat(),
+    bodySideFor: (d, defId, points) => sideWithRoom(d, catalog, defId, points),
+    domeAt: (part) => domeAt(part, catalog),
   });
   const host = options.host ?? createSimHost(() => createInlineWorker(createEngine(catalog)));
   const sim = createSimBridge({

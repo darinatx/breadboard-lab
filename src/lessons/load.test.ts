@@ -2,7 +2,14 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { sampleLesson, sampleStepsLesson } from '../../tests/helpers/sampleLesson.ts';
 import { testCatalog } from '../../tests/helpers/testCatalog.ts';
-import { errorText, ghostDocument, ghostOf, parseIndex, parseLesson } from './load.ts';
+import {
+  errorText,
+  ghostDocument,
+  ghostOf,
+  parseDocument,
+  parseIndex,
+  parseLesson,
+} from './load.ts';
 import type { Lesson, Objective } from './schema.ts';
 
 const errors = (json: unknown, fileId?: string) => {
@@ -213,5 +220,33 @@ describe('steps lessons (amendment 1)', () => {
       'objectives[0].figure.rows[1]: 70 is outside 1…63',
       'objectives[0].figure.labels: allows at most 6 item(s), has 7',
     ]);
+  });
+});
+
+describe('layout fields (Phase 5b §3)', () => {
+  it('REQ-LAY-006, REQ-LAY-007: documents load with or without bodySide and routed', () => {
+    const base = {
+      schemaVersion: 1,
+      board: { splitRails: false },
+      parts: {
+        p1: {
+          id: 'p1',
+          defId: 'led-red',
+          label: 'LED1',
+          rotation: 0,
+          pinHoles: { anode: 'e5', cathode: 'e6' },
+        },
+      },
+      wires: { w1: { id: 'w1', from: 'a1', to: 'a9', color: 'green', bendPoints: [] } },
+    };
+    expect(parseDocument(base, testCatalog).ok).toBe(true);
+    const marked = structuredClone(base) as typeof base & Record<string, never>;
+    Object.assign(marked.parts.p1, { bodySide: -1 });
+    Object.assign(marked.wires.w1, { routed: true });
+    const r = parseDocument(marked, testCatalog);
+    expect(r.ok && r.value.parts.p1?.bodySide).toBe(-1);
+    expect(r.ok && r.value.wires.w1?.routed).toBe(true);
+    Object.assign(marked.parts.p1, { bodySide: 2 });
+    expect(parseDocument(marked, testCatalog).ok).toBe(false);
   });
 });

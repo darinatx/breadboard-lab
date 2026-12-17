@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { testCatalog } from '../../tests/helpers/testCatalog.ts';
 import { holePoint } from '../circuit/geometry.ts';
+import { circuit } from '../circuit/builder.ts';
+import { bodyRectsOf } from '../render/layout.ts';
 import { createEditor } from './editor.ts';
 
 const at = (h: string) => holePoint(h) ?? { x: NaN, y: NaN };
@@ -235,5 +237,221 @@ describe('editor', () => {
     e.placeAt(at('a40'));
     const r = Object.keys(e.doc.value.parts).find((k) => k !== id) ?? '';
     expect(e.partActions(r)).toEqual({ rotate: false, flip: false });
+  });
+});
+
+describe('routing (Phase 5b §5)', () => {
+  const body = { x: 14.5, y: 11.5, w: 3, h: 1 }; // as if a part's body sat over c15–c17
+  const routedEditor = () => createEditor(testCatalog, undefined, { bodyRects: () => [body] });
+
+  it('REQ-LAY-007: a new wire is routed around bodies when it is drawn', () => {
+    const e = routedEditor();
+    e.toggleWireMode();
+    e.wireTap(at('c12'));
+    e.wireTap(at('c20'));
+    const w = Object.values(e.doc.value.wires)[0];
+    expect(w?.routed).toBe(true);
+    expect(w?.bendPoints.length).toBeGreaterThan(0);
+  });
+
+  it('REQ-LAY-007: a wire from a hole beside a slanted resistor is routed', () => {
+    // The demo layout: R1 leans from the + rail up to b30; the LED's return wire starts at a32.
+    const start = circuit()
+      .part('R1', 'resistor-470', { '1': 'bottom+:26', '2': 'b30' })
+      .part('D1', 'led-red', { anode: 'c30', cathode: 'c32' })
+      .build();
+    const e = createEditor(testCatalog, start, {
+      bodyRects: (d) => [...bodyRectsOf(d, testCatalog).values()].flat(),
+    });
+    e.toggleWireMode();
+    e.wireTap(at('a32'));
+    e.wireTap(at('bottom-:32'));
+    expect(Object.values(e.doc.value.wires)[0]?.routed).toBe(true);
+  });
+
+  it('REQ-LAY-007: a straight jumper stays straight', () => {
+    const e = routedEditor();
+    e.toggleWireMode();
+    e.wireTap(at('a12'));
+    e.wireTap(at('a20'));
+    expect(Object.values(e.doc.value.wires)[0]).toMatchObject({ bendPoints: [], routed: true });
+  });
+
+  it('REQ-LAY-007: when no route exists the wire is drawn straight, with a notice', () => {
+    const e = createEditor(testCatalog, undefined, {
+      bodyRects: () => [{ x: 9, y: 9, w: 2, h: 6 }], // walls in c10 from every side
+    });
+    e.toggleWireMode();
+    e.wireTap(at('c10'));
+    e.wireTap(at('c30'));
+    const w = Object.values(e.doc.value.wires)[0];
+    expect(w).toMatchObject({ from: 'c10', to: 'c30', bendPoints: [] });
+    expect(w?.routed).toBeUndefined();
+    expect(e.notice.value?.text).toBe('No tidy route; drawn straight.');
+  });
+
+  it('REQ-LAY-008: Tidy routes every wire in one undo step', () => {
+    const e = createEditor(testCatalog);
+    e.toggleWireMode();
+    e.wireTap(at('c12'));
+    e.wireTap(at('c20'));
+    e.wireTap(at('a5'));
+    e.wireTap(at('e9'));
+    const before = e.doc.value;
+    // Bodies appear only now, so the first wire needs a new route.
+    const t = createEditor(testCatalog, before, { bodyRects: () => [body] });
+    t.tidy();
+    expect(Object.values(t.doc.value.wires).every((w) => w.routed)).toBe(true);
+    expect(Object.values(t.doc.value.wires)[0]?.bendPoints.length).toBeGreaterThan(0);
+    t.undo();
+    expect(t.doc.value).toEqual(before);
+  });
+
+  it('REQ-LAY-008: Tidy leaves locked wires alone and changes nothing when already tidy', () => {
+    const e = createEditor(testCatalog, undefined, { bodyRects: () => [body] });
+    e.toggleWireMode();
+    e.wireTap(at('c12'));
+    e.wireTap(at('c20'));
+    const tidy = e.doc.value;
+    e.tidy();
+    expect(e.doc.value).toBe(tidy);
+    expect(e.undoable.value).toBe(true);
+    e.undo();
+    expect(Object.keys(e.doc.value.wires)).toHaveLength(0); // the tidy added no undo step
+
+    const straight = createEditor(testCatalog, undefined).doc.value;
+    const s = createEditor(testCatalog, straight);
+    s.toggleWireMode();
+    s.wireTap(at('c12'));
+    s.wireTap(at('c20'));
+    const id = Object.keys(s.doc.value.wires)[0] ?? '';
+    const l = createEditor(testCatalog, s.doc.value, {
+      bodyRects: () => [body],
+      locked: () => new Set([id]),
+    });
+    l.tidy();
+    expect(l.doc.value.wires[id]?.bendPoints).toEqual([]);
+  });
+});
+
+describe('wire colors (Phase 5b)', () => {
+  it('REQ-LAY-010: a plain wire takes the color last chosen; rail wires stay red and black', () => {
+    const e = createEditor(testCatalog);
+    e.toggleWireMode();
+    e.wireTap(at('c10'));
+    e.wireTap(at('c20'));
+    const first = Object.keys(e.doc.value.wires)[0] ?? '';
+    e.setWireColor(first, 'yellow');
+    e.wireTap(at('a10'));
+    e.wireTap(at('a20'));
+    e.wireTap(at('top+:3'));
+    e.wireTap(at('b3'));
+    e.wireTap(at('top-:4'));
+    e.wireTap(at('b4'));
+    expect(Object.values(e.doc.value.wires).map((w) => w.color)).toEqual([
+      'yellow',
+      'yellow',
+      'red',
+      'black',
+    ]);
+  });
+});
+
+describe('body side (Phase 5b §5)', () => {
+  const sideEditor = () =>
+    createEditor(testCatalog, undefined, {
+      // As the app does it: the side with more room, here always "down" (−1).
+      bodySideFor: (_doc, defId) => (defId === 'led-red' ? -1 : undefined),
+    });
+
+  it('REQ-LAY-006: a placed LED takes the side with room, and its ghost shows that side', () => {
+    const e = sideEditor();
+    e.startPlacing('led-red');
+    e.placeAt(at('d10'));
+    e.hoverAt(at('d11'));
+    expect(e.hoverGhost.value).toMatchObject({ kind: 'part', bodySide: -1 });
+    e.placeAt(at('d11'));
+    expect(Object.values(e.doc.value.parts)[0]?.bodySide).toBe(-1);
+    e.undo();
+    expect(e.doc.value.parts).toEqual({}); // placing and choosing the side are one step
+  });
+});
+describe('bending the body (Phase 5b §5)', () => {
+  // As the app does it: the dome is drawn 1.1 above the legs' midpoint unless it was bent.
+  const bendEditor = (locked: string[] = []) =>
+    createEditor(testCatalog, undefined, {
+      domeAt: (part) => part.body ?? { x: 10.5, y: 9.9 },
+      locked: () => new Set(locked),
+    });
+  const placed = (e: ReturnType<typeof createEditor>) => {
+    e.startPlacing('led-red');
+    e.placeAt(at('d10'));
+    e.placeAt(at('d11'));
+    return Object.keys(e.doc.value.parts)[0] ?? '';
+  };
+
+  it('REQ-LAY-006: dragging the bend handle moves only the dome, as one undo step', () => {
+    const e = bendEditor();
+    const id = placed(e);
+    const holes = e.doc.value.parts[id]?.pinHoles;
+    e.beginDrag({ kind: 'body', partId: id }, { x: 10.5, y: 8.5 });
+    e.updateDrag({ x: 12.5, y: 8.5 });
+    expect(e.drag.value?.ghost).toMatchObject({
+      kind: 'part',
+      partId: id,
+      body: { x: 12.5, y: 9.9 },
+    });
+    e.endDrag();
+    expect(e.doc.value.parts[id]?.body).toEqual({ x: 12.5, y: 9.9 });
+    expect(e.doc.value.parts[id]?.pinHoles).toEqual(holes);
+    e.undo();
+    expect(e.doc.value.parts[id]?.body).toBeUndefined();
+  });
+
+  it("REQ-LAY-006: the dome is held within the legs' reach while dragging", () => {
+    const e = bendEditor();
+    const id = placed(e);
+    e.beginDrag({ kind: 'body', partId: id }, { x: 10.5, y: 8.5 });
+    e.updateDrag({ x: 30, y: 8.5 });
+    e.endDrag();
+    const b = e.doc.value.parts[id]?.body;
+    expect(Math.hypot((b?.x ?? 0) - 10.5, (b?.y ?? 0) - 11)).toBeCloseTo(3, 1);
+  });
+
+  it("REQ-LAY-006: a lesson's locked LED can still have its dome bent", () => {
+    const e = bendEditor();
+    const id = placed(e);
+    const l = createEditor(testCatalog, e.doc.value, {
+      domeAt: (part) => part.body ?? { x: 10.5, y: 9.9 },
+      locked: () => new Set([id]),
+    });
+    l.beginDrag({ kind: 'body', partId: id }, { x: 10.5, y: 8.5 });
+    l.updateDrag({ x: 10.5, y: 15 });
+    l.endDrag();
+    expect(l.doc.value.parts[id]?.body).toBeDefined();
+    expect(l.notice.value).toBeNull();
+  });
+});
+
+describe('lesson wires (Phase 5b)', () => {
+  it('REQ-LAY-011: loading keeps wires as given, routing only those marked route', () => {
+    const body = { x: 14.5, y: 11.5, w: 3, h: 1 };
+    const e = createEditor(testCatalog, undefined, { bodyRects: () => [body] });
+    e.resetDocument({
+      schemaVersion: 1,
+      board: { splitRails: false },
+      parts: {},
+      wires: {
+        w1: { id: 'w1', from: 'c12', to: 'c20', color: 'green', bendPoints: [], route: true },
+        w2: { id: 'w2', from: 'b12', to: 'b20', color: 'blue', bendPoints: [{ x: 16, y: 9 }] },
+      },
+    });
+    const { w1, w2 } = e.doc.value.wires;
+    expect(w1?.routed).toBe(true);
+    expect(w1?.route).toBeUndefined();
+    expect(w1?.bendPoints.length).toBeGreaterThan(0);
+    expect(w2?.bendPoints).toEqual([{ x: 16, y: 9 }]);
+    expect(w2?.routed).toBeUndefined();
+    expect(e.undoable.value).toBe(false);
   });
 });

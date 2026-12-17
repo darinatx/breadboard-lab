@@ -12,14 +12,17 @@ export function resolveTarget(el: Element | null, hole: HoleKey | null, tool: To
     const color = probe.getAttribute('data-probe');
     if (color === 'red' || color === 'black') return { kind: 'probe', color };
   }
+  // A one-sided body's bend handle (REQ-LAY-006).
+  const dome = el?.closest('[data-dome-of]');
+  if (dome) return { kind: 'part', id: dome.getAttribute('data-dome-of') ?? '', region: 'dome' };
   const regionEl = el?.closest('[data-region]');
   const region = regionEl?.getAttribute('data-region') ?? null;
   const part = el?.closest('[data-part-id]');
   if (part) {
     const id = part.getAttribute('data-part-id') ?? '';
     const r =
-      region === 'actuator' || region?.startsWith('leg:')
-        ? (region as `leg:${string}` | 'actuator')
+      region === 'actuator' || region === 'dome' || region?.startsWith('leg:')
+        ? (region as `leg:${string}` | 'actuator' | 'dome')
         : 'body';
     return { kind: 'part', id, region: r };
   }
@@ -43,6 +46,8 @@ export function dragTargetOf(t: ItemTarget | { kind: 'new-wire'; from: HoleKey }
     case 'probe':
       return { kind: 'probe', color: t.color };
     case 'part':
+      // The dome's bend handle moves only the body (REQ-LAY-006).
+      if (t.region === 'dome') return { kind: 'body', partId: t.id };
       return t.region.startsWith('leg:')
         ? { kind: 'leg', partId: t.id, pinId: t.region.slice(4) }
         : { kind: 'part', partId: t.id };

@@ -215,6 +215,18 @@ export function SelectionBar(props: { store: AppStore }) {
   );
 }
 
+/** A board item's name in the menu's Here list, e.g. "R1 · 470 Ω resistor" or "Red wire". */
+function itemName(store: AppStore, it: { kind: 'part' | 'wire'; id: string }): string {
+  const doc = store.editor.doc.value;
+  if (it.kind === 'wire') {
+    const c = doc.wires[it.id]?.color ?? '';
+    return `${c.charAt(0).toUpperCase()}${c.slice(1)} wire`;
+  }
+  const part = doc.parts[it.id];
+  const entry = part ? store.catalog.variant(part.defId) : null;
+  return part && entry?.ok ? `${part.label} · ${entry.value.variant.name}` : it.id;
+}
+
 /** Long-press / right-click menu (REQ-INT-011). */
 export function ContextMenu(props: { store: AppStore }) {
   const { store } = props;
@@ -275,6 +287,28 @@ export function ContextMenu(props: { store: AppStore }) {
         Inspect
       </button>
       {m.target.kind === 'wire' && <WireSwatches store={store} id={m.target.id} onDone={done} />}
+      {(m.here?.length ?? 0) > 1 && (
+        <>
+          <div class="menu__heading">Here</div>
+          {m.here?.map((it) => {
+            const on = it.kind === m.target.kind && it.id === m.target.id;
+            return (
+              <button
+                key={`${it.kind}:${it.id}`}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                class="menu__item"
+                data-here={it.id}
+                onClick={() => (done(), e.select(it))}
+              >
+                {itemName(store, it)}
+                {on && <Icon name="check-circle" />}
+              </button>
+            );
+          })}
+        </>
+      )}
     </div>
   );
 }

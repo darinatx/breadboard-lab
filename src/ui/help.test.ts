@@ -33,7 +33,7 @@ describe('help panel content', () => {
     expect(row('mouse', 'Zoom')?.gesture).toBe('Scroll wheel');
   });
 
-  it('REQ-INT-017, REQ-UI-005: keyboard shortcuts are keycaps, with the platform modifier', () => {
+  it('REQ-INT-017, REQ-UI-005, REQ-LAY-008: keyboard shortcuts are keycaps, with the platform modifier', () => {
     for (const input of ['mouse', 'trackpad', null] as const) {
       expect(row(input, 'Rotate')?.keys).toEqual(['R']);
       expect(row(input, 'Flip')?.keys).toEqual(['F']);
@@ -43,6 +43,7 @@ describe('help panel content', () => {
       expect(row(input, 'Meter on or off')?.keys).toEqual(['M']);
       expect(row(input, 'Press a button')?.keys).toEqual(['P']);
       expect(row(input, 'Fit board')?.keys).toEqual(['0']);
+      expect(row(input, 'Tidy wires')?.keys).toEqual(['T']);
     }
     expect(row('trackpad', 'Undo', true)?.keys).toEqual(['⌘', 'Z']);
     expect(row('trackpad', 'Undo', false)?.keys).toEqual(['Ctrl', 'Z']);

@@ -172,7 +172,8 @@
             "pinHoles": {
               "anode": "c16",
               "cathode": "c18"
-            }
+            },
+            "bodySide": -1
           }
         ],
         "wires": [

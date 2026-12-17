@@ -10,6 +10,7 @@ import type { Point } from '../circuit/document.ts';
 import type { AppStore } from '../store/appStore.ts';
 import { toBoard } from '../render/viewport.ts';
 import { actuate as actuatePart, isLatched, latch as latchPart } from './actuate.ts';
+import { cyclePick, itemsAt } from '../render/pick.ts';
 import { handleEditKey, handleEditKeyUp, type KeyLike, releaseHeld } from './keyboard.ts';
 import { dragTargetOf, resolveTarget } from './targets.ts';
 import {
@@ -86,7 +87,7 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
             store.editor.cancelDrag();
             break;
           case 'tapItem':
-            tapItem(fx.target, fx.double);
+            tapItem(fx.target, fx.double, fx.p);
             break;
           case 'tapBoard':
             tapBoard(boardPoint(fx.p));
@@ -100,6 +101,7 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
                 target: { kind: fx.target.kind, id: fx.target.id },
                 x: fx.p.x,
                 y: fx.p.y,
+                here: itemsAt(store.editor.doc.value, store.catalog, boardPoint(fx.p)),
               });
             }
             break;
@@ -116,13 +118,20 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
     const dragPoint = (p: Point, kind: PointerKind) =>
       boardPoint(kind === 'touch' ? { x: p.x, y: p.y - TOUCH_OFFSET_PX } : p);
 
-    const tapItem = (t: ItemTarget, double: boolean) => {
+    /** Where the last item tap landed, so a repeat tap there picks the next item down. */
+    let lastPick: Point | null = null;
+    const tapItem = (t: ItemTarget, double: boolean, p: Point) => {
       if (t.kind === 'probe') return;
       if (t.kind === 'wire' && double && t.region.startsWith('bend:')) {
         store.editor.removeBend(t.id, Number(t.region.slice(5)));
         return;
       }
-      store.editor.select({ kind: t.kind, id: t.id });
+      const again = !double && !!lastPick && Math.hypot(p.x - lastPick.x, p.y - lastPick.y) <= 6;
+      lastPick = p;
+      const list = itemsAt(store.editor.doc.value, store.catalog, boardPoint(p));
+      const sel = store.editor.selection.value;
+      const next = again && list.length > 1 ? cyclePick(list, sel) : null;
+      store.editor.select(next ?? { kind: t.kind, id: t.id });
     };
     const tapBoard = (p: Point) => {
       const tool = store.editor.tool.value;
@@ -171,6 +180,17 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
         el.setPointerCapture?.(e.pointerId);
         if (e.pointerType !== 'mouse') e.preventDefault();
       }
+      // Hovering lifts a part or wire above the rest, mouse only (REQ-LAY-002).
+      if (type === 'move' && e.pointerType === 'mouse') {
+        const t =
+          e.buttons === 0
+            ? resolveTarget(el.ownerDocument.elementFromPoint(e.clientX, e.clientY), null, 'select')
+            : null;
+        const next =
+          t && (t.kind === 'part' || t.kind === 'wire') ? { kind: t.kind, id: t.id } : null;
+        const cur = store.editor.hoverItem.peek();
+        if (next?.id !== cur?.id || next?.kind !== cur?.kind) store.editor.hoverItem.value = next;
+      }
       send({
         type,
         id: e.pointerId,
@@ -189,6 +209,7 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
       if (e.pointerType === 'mouse') {
         send({ type: 'leave' });
         store.editor.hoverAt(null);
+        store.editor.hoverItem.value = null;
       }
     };
     const onContextMenu = (e: MouseEvent) => {
@@ -198,7 +219,12 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
       const b = toBoard(store.viewport.value, p);
       const t = resolveTarget(e.target as Element | null, holeAt(b.x, b.y, 0.5), 'select');
       if (t.kind === 'part' || t.kind === 'wire') {
-        store.editor.openMenu({ target: { kind: t.kind, id: t.id }, x: p.x, y: p.y });
+        store.editor.openMenu({
+          target: { kind: t.kind, id: t.id },
+          x: p.x,
+          y: p.y,
+          here: itemsAt(store.editor.doc.value, store.catalog, b),
+        });
       }
     };
 

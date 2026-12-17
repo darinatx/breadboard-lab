@@ -3,6 +3,21 @@ import { LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 export default defineVisual({
   kind: 'pushbutton',
+  bodyRects(pins) {
+    const pts = ['1a', '1b', '2a', '2b'].map((k) => pins[k]).filter((x) => x !== undefined);
+    if (pts.length < 4) return [];
+    const xs = pts.map((q) => q.x);
+    const ys = pts.map((q) => q.y);
+    const pad = 0.45;
+    return [
+      {
+        x: fmt(Math.min(...xs) - pad),
+        y: fmt(Math.min(...ys) - pad),
+        w: fmt(Math.max(...xs) - Math.min(...xs) + 2 * pad),
+        h: fmt(Math.max(...ys) - Math.min(...ys) + 2 * pad),
+      },
+    ];
+  },
   Body(p) {
     const pts = ['1a', '1b', '2a', '2b'].map((k) => p.pins[k]).filter((x) => x !== undefined);
     if (pts.length < 4) return <g />;

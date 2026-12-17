@@ -18,7 +18,7 @@ export const MOUSE_SLOP_PX = 4;
 
 /** What a press landed on (Phase 3 design §9.1). */
 export type Target =
-  | { kind: 'part'; id: string; region: 'body' | 'actuator' | `leg:${string}` }
+  | { kind: 'part'; id: string; region: 'body' | 'actuator' | 'dome' | `leg:${string}` }
   | { kind: 'wire'; id: string; region: 'line' | 'end:from' | 'end:to' | `bend:${number}` }
   | { kind: 'probe'; color: 'red' | 'black' }
   | { kind: 'hole'; key: HoleKey }

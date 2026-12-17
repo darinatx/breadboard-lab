@@ -10,6 +10,11 @@ const SIZE: Record<string, { w: number; h: number; label: string }> = {
 
 export default defineVisual({
   kind: 'battery',
+  bodyRects(pins, part) {
+    const body = part.body ?? defaultBody(pins);
+    const s = SIZE[part.defId] ?? { w: 3.2, h: 2 };
+    return [{ x: fmt(body.x - s.w / 2), y: fmt(body.y - s.h / 2), w: s.w, h: s.h }];
+  },
   Body(p) {
     const plus = p.pins['+'];
     const minus = p.pins['-'];

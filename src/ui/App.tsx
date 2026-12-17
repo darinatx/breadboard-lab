@@ -253,6 +253,17 @@ function Workbench(props: { store: AppStore }) {
                   : placing.from
                     ? `Wire from ${placing.from}: tap another hole`
                     : 'Wire mode: drag or tap two holes'}
+                {placing.kind === 'wiring' &&
+                  Object.keys(store.editor.doc.value.wires).length > 0 && (
+                    <button
+                      type="button"
+                      class="button"
+                      data-testid="tidy"
+                      onClick={() => store.editor.tidy()}
+                    >
+                      Tidy
+                    </button>
+                  )}
                 <button type="button" class="button" onClick={() => store.editor.cancel()}>
                   {placing.kind === 'placing' ? 'Cancel' : 'Done'}
                 </button>

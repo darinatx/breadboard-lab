@@ -45,25 +45,34 @@ const ROW_LABELS = [1, ...Array.from({ length: 12 }, (_, i) => (i + 1) * 5)].fil
 /** Text that stays upright when the board is rotated (REQ-MOB-007). */
 function Label(props: { x: number; y: number; rotation: Rotation; text: string; class?: string }) {
   const { x, y, rotation, text } = props;
+  const w = 0.32 * text.length + 0.18;
+  const h = 0.62;
   return (
-    <text
-      x={x}
-      y={y}
-      class={props.class ?? 'board__label'}
-      text-anchor="middle"
-      dominant-baseline="central"
-      transform={rotation === 90 ? `rotate(-90 ${x} ${y})` : undefined}
-    >
-      {text}
-    </text>
+    <g>
+      <rect
+        class="board__label-back"
+        x={x - (rotation === 90 ? h : w) / 2}
+        y={y - (rotation === 90 ? w : h) / 2}
+        width={rotation === 90 ? h : w}
+        height={rotation === 90 ? w : h}
+        rx={0.15}
+      />
+      <text
+        x={x}
+        y={y}
+        class={props.class ?? 'board__label'}
+        text-anchor="middle"
+        dominant-baseline="central"
+        transform={rotation === 90 ? `rotate(-90 ${x} ${y})` : undefined}
+      >
+        {text}
+      </text>
+    </g>
   );
 }
 
-export const BoardBase = memo(function BoardBase(props: {
-  rotation: Rotation;
-  splitRails: boolean;
-}) {
-  const { rotation, splitRails } = props;
+export const BoardBase = memo(function BoardBase(props: { splitRails: boolean }) {
+  const { splitRails } = props;
   const b = BOARD_BOUNDS;
   return (
     <g class="board__base">
@@ -107,6 +116,18 @@ export const BoardBase = memo(function BoardBase(props: {
           </g>
         );
       })}
+    </g>
+  );
+});
+
+/**
+ * Rail signs, row numbers and column letters, each on a small backing in the board's color,
+ * drawn above wires and parts so nothing hides them (REQ-LAY-004).
+ */
+export const BoardLabels = memo(function BoardLabels(props: { rotation: Rotation }) {
+  const { rotation } = props;
+  return (
+    <g class="board__labels" aria-hidden="true">
       {RAILS.map((rail) => {
         const plus = rail.endsWith('+');
         const cls = `board__sign board__sign--${plus ? 'plus' : 'minus'}`;

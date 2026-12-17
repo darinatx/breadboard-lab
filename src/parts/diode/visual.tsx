@@ -1,8 +1,24 @@
-import { add, angleDeg, defineVisual, dist, fmt, mid, unit } from '../../render/visual.ts';
+import {
+  add,
+  angleDeg,
+  boxesAround,
+  defineVisual,
+  dist,
+  fmt,
+  mid,
+  unit,
+} from '../../render/visual.ts';
 import { Leg, LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 export default defineVisual({
   kind: 'diode',
+  bodyRects(pins) {
+    const a = pins['anode'];
+    const b = pins['cathode'];
+    if (!a || !b) return [];
+    const half = Math.min(2.2, Math.max(dist(a, b) - 0.6, 1.2)) / 2;
+    return boxesAround(mid(a, b), unit(a, b), half, 0.34);
+  },
   Body(p) {
     const a = p.pins['anode'];
     const k = p.pins['cathode'];

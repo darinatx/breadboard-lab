@@ -3,7 +3,11 @@
  * §4; REQ-LES-013). Never interactive and never simulated: it isn't in the document.
  */
 import type { CircuitDocument, PlacedPart, Wire } from '../circuit/document.ts';
+import { useMemo } from 'preact/hooks';
+import type { Catalog } from '../catalog/catalog.ts';
 import { holePoint } from '../circuit/geometry.ts';
+import { tidyRoutes } from '../circuit/route.ts';
+import { bodyRectsOf } from './layout.ts';
 import { pinPoints } from '../circuit/placement.ts';
 import type { AppStore } from '../store/appStore.ts';
 import { fmt } from './visual.ts';
@@ -30,9 +34,37 @@ export function ghostToDraw(doc: CircuitDocument, ghost: SolutionGhost) {
   };
 }
 
+/**
+ * The ghost with its wires routed around the finished layout: the board as it is plus the
+ * ghost's parts (REQ-LAY-011). The player's own wires stay as they are.
+ */
+export function routedGhost(
+  doc: CircuitDocument,
+  ghost: SolutionGhost,
+  catalog: Catalog,
+): SolutionGhost {
+  if (!ghost.wires.length) return ghost;
+  const whole: CircuitDocument = {
+    ...doc,
+    parts: { ...doc.parts, ...Object.fromEntries(ghost.parts.map((p) => [p.id, p])) },
+    wires: { ...doc.wires, ...Object.fromEntries(ghost.wires.map((w) => [w.id, w])) },
+  };
+  const bodies = [...bodyRectsOf(whole, catalog).values()].flat();
+  const routes = tidyRoutes(whole, bodies, new Set(Object.keys(doc.wires)));
+  return {
+    ...ghost,
+    wires: ghost.wires.map((w) => {
+      const bends = routes[w.id];
+      return bends ? { ...w, bendPoints: bends, routed: true } : w;
+    }),
+  };
+}
+
 export function SolutionGhostLayer(props: { store: AppStore; ghost: SolutionGhost }) {
   const { store, ghost } = props;
-  const { parts, wires } = ghostToDraw(store.editor.doc.value, ghost);
+  const doc = store.editor.doc.value;
+  const routed = useMemo(() => routedGhost(doc, ghost, store.catalog), [doc, ghost, store]);
+  const { parts, wires } = ghostToDraw(doc, routed);
   return (
     <g class="solution-ghost" aria-hidden="true" data-testid="solution-ghost">
       {wires.map((w) => {

@@ -1,4 +1,5 @@
-import { add, defineVisual, fmt, mid, normal, unit } from '../../render/visual.ts';
+import type { PlacedPart, Point } from '../../circuit/document.ts';
+import { add, boxOfCircle, defineVisual, fmt, mid, normal, unit } from '../../render/visual.ts';
 import { LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 const COLOR: Record<string, string> = {
@@ -9,8 +10,26 @@ const COLOR: Record<string, string> = {
   white: '#f4f7ff',
 };
 
+/** Where the dome is: where the player bent it, else 1.1 from the legs on its side (REQ-LAY-006). */
+function domeOf(a: Point, k: Point, part: PlacedPart, body?: Point): Point {
+  if (body) return body;
+  if (part.body) return part.body;
+  return add(mid(a, k), normal(unit(a, k)), 1.1 * (part.bodySide ?? 1));
+}
+
 export default defineVisual({
   kind: 'led',
+  bodyAt(pins, part) {
+    const a = pins['anode'];
+    const k = pins['cathode'];
+    return a && k ? domeOf(a, k, part) : null;
+  },
+  bodyRects(pins, part) {
+    const a = pins['anode'];
+    const k = pins['cathode'];
+    if (!a || !k) return [];
+    return [boxOfCircle(domeOf(a, k, part), 0.78)];
+  },
   Body(p) {
     const a = p.pins['anode'];
     const k = p.pins['cathode'];
@@ -18,10 +37,17 @@ export default defineVisual({
     const color = String(p.variant.params['color'] ?? 'red');
     const u = unit(a, k);
     const n = normal(u);
-    const dome = add(mid(a, k), n, 1.1);
-    const aTop = add(dome, u, -0.3);
-    const kTop = add(dome, u, 0.3);
-    const knee = add(add(a, u, -0.45), n, 0.55);
+    // The dome sits beside its legs, or where the player bent it (REQ-LAY-006).
+    const dome = domeOf(a, k, p.part, p.body);
+    // Each leg runs from its hole to just inside the dome. The anode, the long leg, has a knee a
+    // third of the way along, set 0.4 off the line on the side away from the cathode.
+    const kTop = add(dome, unit(dome, k), 0.3);
+    // The anode reaches further in, so it stays the longer leg (REQ-CMP-010).
+    const aTop = add(dome, unit(dome, a), 0.1);
+    const along = unit(a, aTop);
+    const off = normal(along);
+    const away = off.x * (k.x - a.x) + off.y * (k.y - a.y) > 0 ? -1 : 1;
+    const knee = add(add(a, { x: aTop.x - a.x, y: aTop.y - a.y }, 1 / 3), off, 0.4 * away);
     // + and − centered in the gap just beyond each leg's hole, along the line of the legs:
     // holes are 0.5 square and 1 apart, so the 0.32-long strokes clear them (REQ-CMP-010).
     const plusAt = add(a, u, -0.5);

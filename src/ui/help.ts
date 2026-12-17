@@ -68,6 +68,7 @@ export function helpSections(input: DetectedInput | null, mac: boolean): HelpSec
         { action: 'Flip', keys: ['F'] },
         { action: 'Delete', keys: ['Del'] },
         { action: 'Wire mode', keys: ['W'] },
+        { action: 'Tidy wires', keys: ['T'] },
         { action: 'Undo', keys: [mod, 'Z'] },
         { action: 'Redo', keys: [mod, '⇧', 'Z'] },
         { action: 'Cancel', keys: ['Esc'] },
