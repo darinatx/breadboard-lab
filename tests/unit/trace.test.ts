@@ -42,6 +42,23 @@ describe('traceability script', () => {
     expect(report.ok).toBe(false);
   });
 
+  it('REQ-NFR-005: a phase not yet started (no tasks file) is listed as planned, not missing', () => {
+    const report = buildReport(
+      [
+        { file: 'specs/phase-1/requirements.md', text: REQS },
+        {
+          file: 'specs/phase-2/requirements.md',
+          text: '### REQ-YY-001 — t\n- **Priority:** Must\n',
+          planned: true,
+        },
+      ],
+      [{ file: 'a.test.ts', text: fixture('tagged.txt') }],
+    );
+    expect(report.rows.find((r) => r.id === 'REQ-YY-001')?.planned).toBe(true);
+    expect(report.uncoveredMusts).not.toContain('REQ-YY-001');
+    expect(report.plannedMusts).toEqual(['REQ-YY-001']);
+  });
+
   it('REQ-NFR-005: passes when every Must is covered and every test is tagged', () => {
     const report = buildReport(
       [{ file: 'r.md', text: '### REQ-X-001 — t\n- **Priority:** Must\n' }],

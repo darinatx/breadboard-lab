@@ -83,6 +83,27 @@ export function scopeFrame(page: Page) {
   });
 }
 
+/**
+ * Sim time once a pause has reached the worker. Pause shows at once, but the worker finishes
+ * the batch it is in, so one more snapshot can still arrive; read too early, a Step afterwards
+ * looks longer than its size. Paused time never moves, so it is read once it has held for 400 ms.
+ */
+export async function pausedSimTime(page: Page): Promise<number> {
+  let last = await simTime(page);
+  let since = Date.now();
+  await expect
+    .poll(
+      async () => {
+        const t = await simTime(page);
+        if (t !== last) [last, since] = [t, Date.now()];
+        return Date.now() - since;
+      },
+      { timeout: 30_000, intervals: [50], message: 'sim time settles after Pause' },
+    )
+    .toBeGreaterThanOrEqual(400);
+  return last;
+}
+
 /** Waits until sim time has moved `seconds` past `from`. */
 export async function waitSimTime(page: Page, from: number, seconds: number) {
   await expect
