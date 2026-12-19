@@ -15,7 +15,10 @@ import {
 
 const area = { w: 800, h: 600 };
 
-/** Everything left of x=100 is a part body; x 100–200 is an actuator; 200–300 a hole; else empty. */
+/**
+ * Everything left of x=100 is a part body; x 100–200 is an actuator; 200–300 a hole; 300–400 a
+ * pot's knob; else empty.
+ */
 function harness(tool: ToolKind = 'select', draggable = true, latched: string[] = []) {
   let state: GestureState = initialGestureState;
   const log: Effect[] = [];
@@ -26,7 +29,9 @@ function harness(tool: ToolKind = 'select', draggable = true, latched: string[] 
         ? { kind: 'part', id: 'S1', region: 'actuator' }
         : p.x < 300
           ? { kind: 'hole', key: 'c10' }
-          : { kind: 'empty' };
+          : p.x < 400
+            ? { kind: 'part', id: 'P1', region: 'knob' }
+            : { kind: 'empty' };
   const ctx: Context = {
     viewport: fit(area),
     area,
@@ -302,5 +307,69 @@ describe('several items (Phase 6 design §5.5–5.7)', () => {
     h.ev('down', 400, 50, 0, 'mouse');
     h.ev('up', 400, 50, 40, 'mouse');
     expect(h.types()).toContain('tapBoard');
+  });
+});
+
+describe('pot knob (REQ-CMP-015)', () => {
+  it('REQ-CMP-015: dragging the knob turns it by pointer travel: up or right increases', () => {
+    for (const pointer of ['mouse', 'touch'] as const) {
+      const h = harness();
+      h.ev('down', 350, 300, 0, pointer);
+      h.ev('move', 351, 300, 10, pointer); // inside the slop: nothing yet
+      h.ev('move', 380, 290, 20, pointer);
+      h.ev('move', 330, 320, 40, pointer);
+      h.ev('up', 330, 320, 60, pointer);
+      expect(h.log.filter((e) => e.type === 'knob')).toEqual([
+        { type: 'knob', partId: 'P1', phase: 'start' },
+        { type: 'knob', partId: 'P1', phase: 'move', travel: 40 },
+        { type: 'knob', partId: 'P1', phase: 'move', travel: -40 },
+        { type: 'knob', partId: 'P1', phase: 'end' },
+      ]);
+      // Turning never moves the part, pans or opens a menu.
+      expect(h.types().filter((t) => t !== 'knob')).toEqual([]);
+    }
+  });
+
+  it('REQ-CMP-015: the knob turns even when the part cannot be dragged (a locked lesson part)', () => {
+    const h = harness('select', false);
+    h.ev('down', 350, 300, 0);
+    h.ev('move', 350, 250, 20);
+    h.ev('up', 350, 250, 40);
+    expect(h.log.filter((e) => e.type === 'knob').map((e) => e.type)).toHaveLength(3);
+  });
+
+  it('REQ-CMP-015: a tap on the knob selects the part, like a tap on its body', () => {
+    const h = harness();
+    h.ev('down', 350, 300, 0);
+    h.ev('up', 351, 300, 50);
+    expect(h.log.filter((e) => e.type === 'tapItem')).toEqual([
+      {
+        type: 'tapItem',
+        target: { kind: 'part', id: 'P1', region: 'body' },
+        p: { x: 351, y: 300 },
+        double: false,
+      },
+    ]);
+    expect(h.log.some((e) => e.type === 'knob')).toBe(false);
+  });
+
+  it('REQ-MOB-002: a second finger while turning ends the turn and pinches', () => {
+    const h = harness();
+    h.ev('down', 350, 300, 0);
+    h.ev('move', 350, 260, 20);
+    h.ev('down', 500, 300, 30, 'touch', 2);
+    expect(h.state.mode.kind).toBe('pinching');
+    expect(h.log.filter((e) => e.type === 'knob').at(-1)).toEqual({
+      type: 'knob',
+      partId: 'P1',
+      phase: 'end',
+    });
+  });
+
+  it('REQ-CMP-015: in wire mode the knob is not turned', () => {
+    const h = harness('wiring');
+    h.ev('down', 350, 300, 0);
+    h.ev('move', 350, 250, 20);
+    expect(h.log.some((e) => e.type === 'knob')).toBe(false);
   });
 });

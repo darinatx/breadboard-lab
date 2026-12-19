@@ -1,7 +1,7 @@
 /** Test helpers for part visuals: expand the VNode tree (no DOM needed) and query it. */
 import type { VNode } from 'preact';
-import type { Point } from '../../src/circuit/document.ts';
-import type { PartVisualProps } from '../../src/render/visual.ts';
+import type { InputMap, Point } from '../../src/circuit/document.ts';
+import type { CardInfo, PartVisualProps } from '../../src/render/visual.ts';
 import { visualFor } from '../../src/render/visualRegistry.ts';
 import type { Damage, PartReading } from '../../src/sim/snapshot.ts';
 import { testCatalog } from './testCatalog.ts';
@@ -45,7 +45,12 @@ const reading = (over: Partial<PartReading> = {}): PartReading => ({
 export function renderPart(
   defId: string,
   pins: Record<string, Point>,
-  opts: { reading?: Partial<PartReading> | null; damage?: Damage; body?: Point } = {},
+  opts: {
+    reading?: Partial<PartReading> | null;
+    damage?: Damage;
+    body?: Point;
+    inputs?: InputMap;
+  } = {},
 ): El[] {
   const e = testCatalog.variant(defId);
   if (!e.ok) throw new Error(defId);
@@ -58,9 +63,26 @@ export function renderPart(
     pins,
     ...(opts.body ? { body: opts.body } : {}),
     reading: opts.reading === null ? null : reading(opts.reading ?? {}),
-    inputs: {},
+    inputs: opts.inputs ?? {},
     appearance: 'normal',
     damage: opts.damage ?? null,
   };
   return expand(visual.Body(props));
+}
+
+/** A part's inspector card lines for a reading (Phase 7a design §2), or null without a hook. */
+export function cardOf(
+  defId: string,
+  over: Partial<PartReading>,
+  opts: { running?: boolean; inputs?: InputMap } = {},
+): CardInfo | null {
+  const e = testCatalog.variant(defId);
+  if (!e.ok) throw new Error(defId);
+  const visual = visualFor(e.value.def.kind);
+  if (!visual?.card) return null;
+  return visual.card(reading(over), {
+    variant: e.value.variant,
+    inputs: opts.inputs ?? {},
+    running: opts.running ?? true,
+  });
 }

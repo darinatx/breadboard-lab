@@ -189,7 +189,13 @@ const fakeRow = (id: string, fraction: number | null): GroupRow => ({
       : {
           current: '',
           power: '',
-          load: { key: 'current', fraction, level: fraction > 1 ? 'over' : 'ok', max: '' },
+          load: {
+            key: 'current',
+            fraction,
+            level: fraction > 1 ? 'over' : 'ok',
+            max: '',
+            value: '',
+          },
         },
   heat: null,
   status: null,
@@ -241,5 +247,43 @@ describe('group inspector sorting', () => {
     const grown = [...a, fakeRow('R3', 0.9)];
     expect(reorder(first, grown, 'load', 10).ids).toEqual(['R2', 'R1', 'R3']);
     expect(reorder(first, [fakeRow('R1', 0.2)], 'load', 10).ids).toEqual(['R1']);
+  });
+});
+
+describe('limits as set in the group (Phase 7a design §2, Limits as set)', () => {
+  /** PS1 at 9 V with a 10 mA limit into 100 Ω: it wants 90 mA, so it holds 10 mA (CC). */
+  const cc = () =>
+    circuit()
+      .part('PS1', 'bench-supply-15v', { '+': 'top+:1', '-': 'top-:1' })
+      .part('R1', 'resistor-100', { '1': 'top+:10', '2': 'top-:10' })
+      .build();
+  const inputs = { PS1: { voltage: 9, limit: 0.01 } };
+  const snap = (doc: CircuitDocument) =>
+    solveDoc(doc, [
+      ['PS1', 'voltage', 9],
+      ['PS1', 'limit', 0.01],
+    ]);
+
+  it('REQ-INS-013, REQ-CMP-019: a bench supply in CC loads 100% of its limit as set, not 1% of 1 A', () => {
+    const doc = cc();
+    const v = groupRows({
+      doc,
+      catalog: testCatalog,
+      set: all(doc),
+      running: true,
+      snapshot: snap(doc),
+      damage: {},
+      inputs,
+    });
+    const ps = row(v.rows, 'PS1');
+    expect(ps.live?.load).toMatchObject({ key: 'current', max: '10 mA', level: 'warn' });
+    expect(ps.live?.load?.fraction).toBeGreaterThan(0.98);
+    expect(ps.live?.load?.fraction).toBeLessThanOrEqual(1);
+  });
+
+  it('REQ-INS-013, REQ-CMP-019: with no inputs given, the supply reads against its default limit', () => {
+    const doc = cc();
+    const v = view(doc, all(doc), { snapshot: snap(doc) });
+    expect(row(v.rows, 'PS1').live?.load?.max).toBe('500 mA');
   });
 });

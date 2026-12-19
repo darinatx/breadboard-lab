@@ -19,6 +19,19 @@ function domeOf(a: Point, k: Point, part: PlacedPart, body?: Point): Point {
 
 export default defineVisual({
   kind: 'led',
+  /** The dome in the chosen color (REQ-INT-001). */
+  binIcon(look) {
+    return (
+      <>
+        <line x1="13" y1="18" x2="13" y2="30" class="pi-leg" />
+        <line x1="19" y1="18" x2="19" y2="27" class="pi-leg" />
+        <path
+          d="M9 20 V12 a7 7 0 0 1 14 0 V20 Z"
+          fill={look.swatch?.length === 1 ? look.swatch[0] : COLOR['red']}
+        />
+      </>
+    );
+  },
   bodyAt(pins, part) {
     const a = pins['anode'];
     const k = pins['cathode'];

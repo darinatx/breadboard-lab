@@ -13,6 +13,8 @@ import { actuate as actuatePart, isLatched, latch as latchPart } from './actuate
 import { cyclePick, itemsAt } from '../render/pick.ts';
 import { handleEditKey, handleEditKeyUp, type KeyLike, releaseHeld } from './keyboard.ts';
 import { dragTargetOf, resolveTarget } from './targets.ts';
+import { knobOf, knobValue, selectedKnob } from './knob.ts';
+import { createFrameSender } from '../ui/slider.ts';
 import {
   initialGestureState,
   reset,
@@ -115,6 +117,9 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
           case 'latch':
             latchPart(store, fx.partId);
             break;
+          case 'knob':
+            turnKnob(fx);
+            break;
         }
       }
     };
@@ -147,6 +152,31 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
         store.editor.placePaste();
       } else if (tool.kind === 'selecting') return;
       else store.editor.select(null);
+    };
+    /** A knob being turned: its value at the press, sent at most once a frame (design §5.8). */
+    let turning: {
+      knob: NonNullable<ReturnType<typeof knobOf>>;
+      send: ReturnType<typeof createFrameSender<number>>;
+    } | null = null;
+    const turnKnob = (fx: Extract<Effect, { type: 'knob' }>) => {
+      if (fx.phase === 'start') {
+        const knob = knobOf(store, fx.partId);
+        if (!knob) return;
+        store.editor.select({ kind: 'part', id: fx.partId });
+        turning = {
+          knob,
+          send: createFrameSender<number>(
+            (v) => store.sim.setInput(fx.partId, knob.input.key, v),
+            (cb) => requestAnimationFrame(cb),
+          ),
+        };
+      } else if (fx.phase === 'move') {
+        if (turning)
+          turning.send.push(knobValue(turning.knob.input, turning.knob.value, fx.travel));
+      } else {
+        turning?.send.flush();
+        turning = null;
+      }
     };
     /** Pushbuttons are held; slide switches flip on press (REQ-INS-004). */
     const actuate = (partId: string, down: boolean) => actuatePart(store, partId, down);
@@ -265,7 +295,9 @@ export function useBoardInput(ref: RefObject<SVGSVGElement | null>, store: AppSt
     const onReset = () => run(reset(state));
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === ' ') return; // Space is run/stop (document handler)
+      if (e.key === ' ') return; // Space is Run, Pause and Resume (document handler)
+      // Arrows turn a selected pot's knob instead of panning (document handler; REQ-CMP-015).
+      if (e.key.startsWith('Arrow') && selectedKnob(store)) return;
       const { w, h } = store.area.value;
       const actions: Record<string, () => void> = {
         '+': () => store.zoomBy(ZOOM_STEP),

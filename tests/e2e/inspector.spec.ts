@@ -58,7 +58,9 @@ test('REQ-INS-010: the LED inspector shows label, name and live values; "stopped
   expect(spills).toBe(0);
   if (!(await isPhone(page))) {
     const box = await page.locator('aside.side--inspector').boundingBox();
-    expect(box?.height ?? 999).toBeLessThan(300);
+    // The name takes its own line when it doesn't fit beside the label and four icon buttons
+    // ("Red LED" did not; guidelines: Panel, 2026-12-18), so one text line more than before.
+    expect(box?.height ?? 999).toBeLessThan(320);
     expect(box?.width ?? 999).toBeLessThanOrEqual(270);
   }
 });

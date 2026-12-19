@@ -144,4 +144,54 @@ describe('"What happened?" card text', () => {
     expect(suggestResistor(3, 2, 0.3, STOCK)).toBe(100); // 1 V ÷ 15 mA = 67 Ω
     expect(suggestResistor(9, 2, 1.5, [10, 22])).toBe(22);
   });
+
+  it('REQ-FAIL-021: an electrolytic in backwards — names the reversed voltage and the fix', () => {
+    const ev = firstEvent(
+      nine().part('C1', 'cap-elec-100u', { '+': 'top-:10', '-': 'top+:10' }).build(),
+    );
+    const t = failureText({ event: ev, label: 'C1', name: 'Electrolytic capacitor', stock: STOCK });
+    expect(t.headline).toBe('Electrolytic capacitor C1 burst.');
+    expect(t.numbers).toMatch(
+      /^It had about 9 V across it the wrong way round — 9 times its 1 V reverse limit — for /,
+    );
+    expect(t.cause).toBe(
+      'C1 was in backwards: its − leg was 9.0 V above its + leg. Electrolytics only take a voltage one way round.',
+    );
+    expect(t.fix).toBe('Turn it so the striped leg goes to −.');
+  });
+
+  it('REQ-FAIL-022: an electrolytic over its voltage — gives the numbers and the fix', () => {
+    const doc = circuit()
+      .part('B1', 'battery-9v', { '+': 'a1', '-': 'top-:1' })
+      .part('B2', 'battery-9v', { '+': 'top+:3', '-': 'c1' })
+      .part('C1', 'cap-elec-100u', { '+': 'top+:10', '-': 'top-:10' })
+      .build();
+    const ev = firstEvent(doc, 10);
+    const t = failureText({ event: ev, label: 'C1', name: 'Electrolytic capacitor', stock: STOCK });
+    within2(numberAfter(t.numbers, 'It had about'), 18);
+    expect(t.numbers).toContain('its 16 V rating');
+    expect(t.cause).toMatch(
+      /^It had about 1[78](\.\d)? V across it, more than the 16 V printed on it\.$/,
+    );
+    expect(t.fix).toMatch(/^Use a can rated above 1[78](\.\d)? V, or lower the supply\.$/);
+  });
+
+  it('REQ-FAIL-021: "would have" wording for a vented can when damage is off', () => {
+    const ev: FailureEvent = {
+      partId: 'C1',
+      kind: 'vented',
+      cause: 'reverse-polarity',
+      at: 0.01,
+      wouldHave: true,
+      quantity: 'voltage',
+      peak: 9,
+      rating: 1,
+      overloadSeconds: 0.01,
+      partVoltage: -9,
+    };
+    const t = failureText({ event: ev, label: 'C1', name: 'Electrolytic capacitor', stock: STOCK });
+    expect(t.headline).toBe(
+      'Electrolytic capacitor C1 would have burst. Permanent damage is off, so it keeps working.',
+    );
+  });
 });

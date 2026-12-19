@@ -155,4 +155,87 @@ describe('failure modes', () => {
     expect(soc).toBeLessThan(0.91);
     expect(i1).toBeLessThan(i0);
   });
+
+  it('REQ-FAIL-021: a 100 µF 16 V can backwards across 9 V vents within 5 s and goes open', () => {
+    const e = engineFor(across('cap-elec-100u', ['-', '+']));
+    const { last, events } = run(e, 5);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.partId).toBe('P1');
+    expect(events[0]?.kind).toBe('vented');
+    expect(events[0]?.cause).toBe('reverse-polarity');
+    expect(events[0]?.quantity).toBe('voltage');
+    expect(events[0]?.rating).toBe(1);
+    expect(last.parts['P1']?.damage?.kind).toBe('vented');
+    expect(Math.abs(last.parts['B1']?.current ?? 1)).toBeLessThan(1e-6);
+  });
+
+  // "Never fails" on the stepped path: 20 thermal time constants (τ = 1 s) reach the heat's
+  // equilibrium at a load below 1, which can then never fail (timeToFail is Infinity).
+  it('REQ-FAIL-021: at −0.5 V an electrolytic never fails (heat settles below 1)', () => {
+    // 9 V across 15 kΩ : 1 kΩ puts about 0.55 V the wrong way round on the can.
+    const doc = nine()
+      .part('R1', 'resistor-15000', { '1': 'top+:5', '2': 'a10' })
+      .part('R2', 'resistor-1000', { '1': 'b10', '2': 'top-:10' })
+      .part('C1', 'cap-elec-100u', { '+': 'top-:12', '-': 'c10' })
+      .build();
+    const e = engineFor(doc);
+    const { events, last } = run(e, 20, 0.5);
+    expect(events).toHaveLength(0);
+    expect(last.parts['C1']?.outputs['reverse']).toBe(true);
+    const v = Number(last.parts['C1']?.outputs['voltage']);
+    expect(v).toBeLessThan(-0.4);
+    expect(v).toBeGreaterThan(-0.7);
+  });
+
+  /** Two 9 V batteries in series: 18 V between top+ and top−. */
+  const eighteen = (defId: string) =>
+    circuit()
+      .part('B1', 'battery-9v', { '+': 'a1', '-': 'top-:1' })
+      .part('B2', 'battery-9v', { '+': 'top+:3', '-': 'c1' })
+      .part('C1', defId, { '+': 'top+:10', '-': 'top-:10' })
+      .build();
+
+  it('REQ-FAIL-022: 18 V on a 16 V can vents within 10 s; on a 25 V can it never does', () => {
+    const { events } = run(engineFor(eighteen('cap-elec-100u')), 10, 0.5);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.cause).toBe('overvoltage');
+    expect(events[0]?.peak).toBeGreaterThan(17);
+    expect(events[0]?.rating).toBe(16);
+    const safe = run(engineFor(eighteen('cap-elec-47u')), 20, 0.5);
+    expect(safe.events).toHaveLength(0);
+  });
+
+  /** A can straight across the bench supply at `volts` (1 A limit). */
+  const onBench = (defId: string, volts: number) => {
+    const e = engineFor(
+      circuit()
+        .part('PS1', 'bench-supply-15v', { '+': 'top+:1', '-': 'top-:1' })
+        .part('C1', defId, { '+': 'top+:10', '-': 'top-:10' })
+        .build(),
+    );
+    e.setInput('PS1', 'voltage', volts, 2);
+    e.setInput('PS1', 'limit', 1, 2);
+    return e;
+  };
+
+  // The supply tops out at 15 V, so 20 V is two settings in series: 15 V + a 5 V USB supply.
+  it('REQ-FAIL-022: a 16 V can on the bench supply at 15 V never fails (heat settles below 1)', () => {
+    const { events } = run(onBench('cap-elec-100u', 15), 20, 0.5);
+    expect(events).toHaveLength(0);
+  });
+
+  it('REQ-FAIL-022: 20 V on a 16 V can vents within 10 s', () => {
+    const e = engineFor(
+      circuit()
+        .part('PS1', 'bench-supply-15v', { '+': 'top+:1', '-': 'a1' })
+        .part('U1', 'usb-5v', { '+': 'c1', '-': 'top-:1' })
+        .part('C1', 'cap-elec-100u', { '+': 'top+:10', '-': 'top-:10' })
+        .build(),
+    );
+    e.setInput('PS1', 'voltage', 15, 2);
+    const { events } = run(e, 10, 0.5);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.cause).toBe('overvoltage');
+    expect(events[0]?.peak).toBeGreaterThan(19.5);
+  });
 });

@@ -97,6 +97,42 @@ describe('compact inspector', () => {
   });
 });
 
+describe('capacitor voltage limits (REQ-CMP-014, REQ-FAIL-021, REQ-FAIL-022)', () => {
+  it('REQ-CMP-014: a working-voltage rating is a limit row and a stopped tile', () => {
+    const rows = limitRows({ maxWorkingVoltage: 16 }, { current: 0, power: 0, across: 12.8 });
+    expect(rows).toEqual([
+      {
+        key: 'voltage',
+        label: 'Voltage',
+        text: '12.80 V of 16 V max',
+        max: '16 V',
+        value: '12.8 V',
+        fraction: 0.8,
+        level: 'warn',
+      },
+    ]);
+    expect(ratingTiles({ maxWorkingVoltage: 16, maxReverseWorkingVoltage: 1 })).toEqual([
+      { key: 'voltage', label: 'Max voltage', value: '16 V' },
+      { key: 'reverse', label: 'Max reverse', value: '1 V' },
+    ]);
+  });
+
+  it('REQ-FAIL-021: reversed, an electrolytic is held to its reverse limit', () => {
+    const rows = limitRows(
+      { maxWorkingVoltage: 16, maxReverseWorkingVoltage: 1 },
+      { current: 0, power: 0, across: -2 },
+    );
+    expect(rows.map((r) => [r.key, r.max, r.fraction, r.level])).toEqual([
+      ['reverse', '1 V', 2, 'over'],
+    ]);
+  });
+
+  it('REQ-FAIL-022: a part without polarity counts either direction against its rating', () => {
+    const rows = limitRows({ maxWorkingVoltage: 50 }, { current: 0, power: 0, across: -25 });
+    expect(rows.map((r) => [r.key, r.fraction])).toEqual([['voltage', 0.5]]);
+  });
+});
+
 describe('inspector ratings while stopped', () => {
   it('REQ-INS-011: stopped, each rating is a tile with a short label and the limit', () => {
     expect(ratingTiles({ maxCurrent: 0.02, maxReverseVoltage: 5 })).toEqual([
@@ -114,5 +150,19 @@ describe('inspector ratings while stopped', () => {
       '97 times its 20\u00a0mA limit, for 280\u00a0µs at 9\u00a0V and 1.5\u00a0Ω',
     );
     expect(keepUnits('LED1 burned out after 2 seconds')).toBe('LED1 burned out after 2 seconds');
+  });
+});
+
+describe('a value held at its limit (Phase 7a design §2, Limits as set)', () => {
+  it('REQ-INS-011, REQ-CMP-019: a supply holding its limit reads amber at 100%, not red from solver rounding', () => {
+    // A bench supply in CC at a 10 mA limit reads 10.000000000005 mA.
+    const [held] = limitRows(
+      { maxCurrent: 0.01 },
+      { current: 0.010000000000005, power: 0, across: 5 },
+    );
+    expect(held?.level).toBe('warn');
+    expect(held?.max).toBe('10 mA');
+    const [over] = limitRows({ maxCurrent: 0.01 }, { current: 0.01001, power: 0, across: 5 });
+    expect(over?.level).toBe('over');
   });
 });

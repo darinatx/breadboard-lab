@@ -35,7 +35,7 @@ test('REQ-INT-019, REQ-INS-007: build 9 V → 470 Ω → red LED from the bin, r
   await expect(page.locator('svg.board [data-kind="led"]')).toHaveAttribute('data-lit', 'true');
 
   // Undo every edit back to an empty board.
-  if (await isPhone(page)) await page.getByRole('button', { name: 'Close multimeter' }).tap();
+  if (await isPhone(page)) await page.getByRole('button', { name: 'Close instruments' }).tap();
   const undo = page.locator('button[aria-label="Undo"]:visible');
   for (let i = 0; i < 20 && (await undo.isEnabled()); i++) await press(page, undo);
   await expect(undo).toBeDisabled();

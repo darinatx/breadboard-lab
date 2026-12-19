@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { circuit } from '../../src/circuit/builder.ts';
 import { boardAreaBox, holeCenter, openApp, zoomScale } from './helpers/board.ts';
+import { loadCircuit } from './helpers/build.ts';
 
 async function bodyBox(page: Page) {
   const b = await page.locator('.board__body').boundingBox();
@@ -61,6 +63,50 @@ test('REQ-BB-014: zoom buttons step the zoom, fit restores it, and are touch-siz
   await expect.poll(() => zoomScale(page)).toBeCloseTo(fitZoom * 1.5, 3);
   await page.getByRole('button', { name: 'Fit board' }).click();
   await expect.poll(() => zoomScale(page)).toBeCloseTo(fitZoom, 3);
+});
+
+test('REQ-BB-011, REQ-UI-008: after Fit, supplies beside the rails are whole and clear of the zoom buttons', async ({
+  page,
+  isMobile,
+}) => {
+  // A bench supply on the top rails at column 3 and a USB supply on the bottom rails, as a
+  // player puts them: at 375 × 812 the board turns and both sit beside it, the bench supply
+  // at the top right by the zoom buttons (Phase 7a design §2).
+  const doc = circuit()
+    .part('PS1', 'bench-supply-15v', { '+': 'top+:3', '-': 'top-:3' })
+    .part('USB1', 'usb-5v', { '+': 'bottom+:3', '-': 'bottom-:3' })
+    .build();
+  for (const size of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    await openApp(page);
+    await loadCircuit(page, doc);
+    const fitButton = page.getByRole('button', { name: 'Fit board' });
+    if (isMobile) await fitButton.tap();
+    else await fitButton.click();
+    const zoom = await page.getByRole('group', { name: 'Zoom' }).boundingBox();
+    const area = await boardAreaBox(page);
+    if (!zoom) throw new Error('no zoom buttons');
+    for (const id of ['PS1', 'USB1']) {
+      const part = await page.locator(`[data-part-id="${id}"]`).boundingBox();
+      if (!part) throw new Error(`${id} not drawn`);
+      // At least --space-2 (8 px) from the zoom group, sub-pixel rounding aside.
+      const gap = Math.max(
+        zoom.x - (part.x + part.width),
+        part.x - (zoom.x + zoom.width),
+        zoom.y - (part.y + part.height),
+        part.y - (zoom.y + zoom.height),
+      );
+      expect(gap, `${id} at ${size.width} px`).toBeGreaterThanOrEqual(7.9);
+      // Whole, inside the board area's 16 px margin.
+      expect(part.x).toBeGreaterThanOrEqual(area.x + 15.5);
+      expect(part.y).toBeGreaterThanOrEqual(area.y + 15.5);
+      expect(part.x + part.width).toBeLessThanOrEqual(area.x + area.width - 15.5);
+      expect(part.y + part.height).toBeLessThanOrEqual(area.y + area.height - 15.5);
+    }
+  }
 });
 
 test('REQ-BB-019, REQ-UI-005: Help opens on the first visit, matches the device, never covers the zoom buttons, and can be reopened', async ({

@@ -7,10 +7,17 @@
 import type { Ratings } from '../../catalog/define.ts';
 
 /** Load s: (|I|/Imax)² for current ratings, P/Pmax for power ratings, the larger of both. */
-export function loadOf(r: Ratings, reading: { current: number; power: number }): number {
+export function loadOf(
+  r: Ratings,
+  reading: { current: number; power: number; voltage?: number },
+): number {
   let s = 0;
   if (r.maxCurrent) s = Math.max(s, (reading.current / r.maxCurrent) ** 2);
   if (r.maxPower) s = Math.max(s, Math.abs(reading.power) / r.maxPower);
+  // Voltage ratings (Phase 7a design §5.4; REQ-FAIL-021, 022): first pin minus last pin.
+  const v = reading.voltage ?? 0;
+  if (r.maxWorkingVoltage && v > 0) s = Math.max(s, (v / r.maxWorkingVoltage) ** 2);
+  if (r.maxReverseWorkingVoltage && v < 0) s = Math.max(s, (v / r.maxReverseWorkingVoltage) ** 2);
   return Number.isFinite(s) ? s : 0;
 }
 

@@ -1,10 +1,22 @@
 /** Run controls, history and tool buttons, selection bar, context menu, notice (design §10). */
 import { Fragment, type Ref } from 'preact';
+import { signal, type Signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { AppStore } from '../store/appStore.ts';
 import { WireSwatches } from './Inspector.tsx';
 import { Icon } from './kit/icons.tsx';
-import { Keycap } from './kit/kit.tsx';
+import { Keycap, ValueSelect } from './kit/kit.tsx';
+import { SliderRow } from './SliderRow.tsx';
+import { createAnnouncer, type NumberInput } from './slider.ts';
+import {
+  SPEEDS,
+  STEP_SIZES,
+  runStatusText,
+  speedText,
+  stepSizeText,
+  timeMenuHolds,
+  type TimeMenuHolds,
+} from './runStatus.ts';
 import { setSize } from '../circuit/selection.ts';
 import { bodyRectsOf } from '../render/layout.ts';
 import { groupBoardBox, screenBox, toolbarPlace } from './selectionToolbar.ts';
@@ -15,9 +27,24 @@ const mod =
     ? '⌘'
     : 'Ctrl';
 
-export function RunControls(props: { store: AppStore; compact?: boolean }) {
+/**
+ * The Run group (guidelines §4; Phase 7a §2.1): Run/Stop, Pause (Resume while paused), Step
+ * (only while paused), Time (labelled with the speed; a Menu of speeds and step size), Reset.
+ * The Time menu takes Step, Reset and Pause as the header narrows, and all three on phones.
+ */
+export function RunControls(props: {
+  store: AppStore;
+  phone?: boolean;
+  width?: number;
+  /** A lesson: its Repair all may move into the Time menu. */
+  lesson?: boolean;
+}) {
   const { store } = props;
-  const running = store.sim.running.value;
+  const phone = props.phone ?? false;
+  const sim = store.sim;
+  const running = sim.running.value;
+  const paused = sim.paused.value;
+  const holds = timeMenuHolds(props.width ?? Infinity, phone, props.lesson ?? false);
   return (
     <>
       {/* The main action: filled while stopped; Stop is plain with a red square (REQ-UI-002). */}
@@ -26,16 +53,309 @@ export function RunControls(props: { store: AppStore; compact?: boolean }) {
         class={`button run-button${running ? ' run-button--on' : ' button--primary'}`}
         aria-pressed={running}
         data-testid="run"
-        onClick={() => store.sim.toggleRunning()}
+        onClick={() => sim.toggleRunning()}
       >
         <Icon name={running ? 'stop' : 'play'} />
         <span class="button__text">{running ? 'Stop' : 'Run'}</span>
       </button>
-      <button type="button" class="button" data-testid="reset" onClick={() => store.sim.reset()}>
-        <Icon name="reset" />
-        <span class="button__text">Reset</span>
-      </button>
+      {!holds.pause && (
+        <button
+          type="button"
+          class="button"
+          disabled={!running}
+          aria-keyshortcuts="Space"
+          data-testid="pause"
+          title={paused ? 'Carry on running (Space)' : 'Freeze time, keep the power on (Space)'}
+          onClick={() => (paused ? sim.resume() : sim.pause())}
+        >
+          <Icon name={paused ? 'play' : 'pause'} />
+          <span class="button__text">{paused ? 'Resume' : 'Pause'}</span>
+        </button>
+      )}
+      {!holds.step && (
+        <button
+          type="button"
+          class="button"
+          disabled={!(running && paused)}
+          aria-keyshortcuts="."
+          data-testid="step"
+          title={`Move time on ${stepSizeText(sim.stepSize.value)} (.)`}
+          onClick={() => sim.step()}
+        >
+          <Icon name="step" />
+          <span class="button__text">Step</span>
+        </button>
+      )}
+      <TimeButton store={store} phone={phone} holds={holds} />
+      {!holds.reset && (
+        <button type="button" class="button" data-testid="reset" onClick={() => sim.reset()}>
+          <Icon name="reset" />
+          <span class="button__text">Reset</span>
+        </button>
+      )}
     </>
+  );
+}
+
+/** Whether the Time menu is open, per store, and how to stop listening when it closes. */
+interface TimeMenuState {
+  open: Signal<boolean>;
+  off: (() => void) | null;
+  /** The speed slider's latest polite announcement (guidelines Slider row). */
+  said: Signal<string>;
+  announce: ReturnType<typeof createAnnouncer>;
+}
+const timeMenus = new WeakMap<AppStore, TimeMenuState>();
+function timeMenu(store: AppStore) {
+  let m = timeMenus.get(store);
+  if (!m)
+    timeMenus.set(
+      store,
+      (m = { open: signal(false), off: null, said: signal(''), announce: createAnnouncer(500) }),
+    );
+  return m;
+}
+
+function closeTimeMenu(store: AppStore, refocus: boolean) {
+  const m = timeMenu(store);
+  m.off?.();
+  m.off = null;
+  m.open.value = false;
+  if (refocus)
+    [...document.querySelectorAll<HTMLElement>('.time-menu__button')]
+      .find((b) => b.offsetParent !== null)
+      ?.focus();
+}
+
+/** Opens the Time menu; a press outside it or Escape closes it (guidelines Menu / popover). */
+function openTimeMenu(store: AppStore) {
+  const m = timeMenu(store);
+  if (m.open.peek()) return;
+  const outside = (ev: PointerEvent) => {
+    if (!(ev.target instanceof Element) || !ev.target.closest('.time-menu'))
+      closeTimeMenu(store, false);
+  };
+  const key = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape') closeTimeMenu(store, true);
+  };
+  const t = setTimeout(() => document.addEventListener('pointerdown', outside), 0);
+  document.addEventListener('keydown', key);
+  m.off = () => {
+    clearTimeout(t);
+    document.removeEventListener('pointerdown', outside);
+    document.removeEventListener('keydown', key);
+  };
+  m.open.value = true;
+}
+
+/** Time: labelled with the speed ("1×"); opens the Time menu (REQ-INS-020). */
+export function TimeButton(props: { store: AppStore; phone: boolean; holds: TimeMenuHolds }) {
+  const { store } = props;
+  const open = timeMenu(store).open.value;
+  const label = speedText(store.sim.speed.value);
+  return (
+    <div class="time-menu">
+      <button
+        type="button"
+        class="button time-menu__button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`Time: ${label}`}
+        data-testid="time"
+        title="Speed and step size"
+        onClick={() => (open ? closeTimeMenu(store, false) : openTimeMenu(store))}
+      >
+        <Icon name="chevron" />
+        <span class="button__text">{label}</span>
+      </button>
+      {open && (
+        <TimeMenuView
+          store={store}
+          phone={props.phone}
+          holds={props.holds}
+          onDone={() => closeTimeMenu(store, true)}
+        />
+      )}
+    </div>
+  );
+}
+
+const STEP_OPTIONS = STEP_SIZES.map((v) => ({ value: String(v), label: stepSizeText(v) }));
+
+/** Speed as a Slider row over the seven speeds, by index (design §2.1). */
+const SPEED_DEF: NumberInput = {
+  type: 'number',
+  key: 'speed',
+  label: 'Speed',
+  min: 0,
+  max: SPEEDS.length - 1,
+  step: 1,
+  default: SPEEDS.indexOf(1),
+  unit: '',
+};
+const speedAt = (i: number) => SPEEDS[Math.round(i)] ?? 1;
+const speedIndex = (v: number) => {
+  const i = (SPEEDS as readonly number[]).indexOf(v);
+  return i < 0 ? SPEEDS.indexOf(1) : i;
+};
+
+const speedAtText = (i: number) => speedText(speedAt(i));
+
+const HOLDS_NONE: TimeMenuHolds = { pause: false, step: false, reset: false, repair: false };
+
+function StepSizeSelect(props: { store: AppStore; id?: string; label?: string }) {
+  const sim = props.store.sim;
+  return (
+    <ValueSelect
+      id={props.id}
+      label={props.label}
+      testId="step-size"
+      value={String(sim.stepSize.value)}
+      options={STEP_OPTIONS}
+      onChange={(v) => {
+        // Only the size: the next Step uses it (design §2.1).
+        const next = STEP_SIZES.find((x) => String(x) === v);
+        if (next !== undefined) sim.setStepSize(next);
+      }}
+    />
+  );
+}
+
+/**
+ * The Time menu, a non-modal dialog (guidelines Menu / popover; REQ-INS-019, 020): one row of
+ * the Run controls it holds (Pause, Step with its size beside it, Reset), a lesson's Repair all,
+ * then Speed as a Slider row over the seven speeds. Where the header shows Step, the size is its
+ * own row. Pause, Step, the size and the speed leave it open; Reset and Repair all close it.
+ * Hook-free.
+ */
+export function TimeMenuView(props: {
+  store: AppStore;
+  /** A bottom sheet rather than a dropdown. */
+  phone: boolean;
+  holds?: TimeMenuHolds;
+  onDone: () => void;
+}) {
+  const { store, onDone } = props;
+  const holds = props.holds ?? HOLDS_NONE;
+  const sim = store.sim;
+  const running = sim.running.value;
+  const paused = sim.paused.value;
+  const m = timeMenu(store);
+  const index = speedIndex(sim.speed.value);
+  // Seven speeds: a drag sends at most six changes, so each goes at once.
+  const send = (i: number, release: boolean) => {
+    const v = speedAt(i);
+    if (v !== sim.speed.peek()) sim.setSpeed(v);
+    const said = m.announce(speedText(v), performance.now(), release);
+    if (said !== null) m.said.value = said;
+  };
+  const actions = holds.pause || holds.step || holds.reset;
+  // The header's and the phone toolbar's menus can both be in the page: ids differ.
+  const where = props.phone ? '-sheet' : '';
+  return (
+    <div
+      class={`menu time-menu__menu${props.phone ? ' menu--sheet' : ''}`}
+      role="dialog"
+      aria-label="Time"
+      data-testid="time-menu"
+    >
+      {actions && (
+        <div class="time-menu__actions">
+          {holds.pause && (
+            <button
+              type="button"
+              class="button time-menu__action"
+              disabled={!running}
+              data-testid="pause"
+              onClick={() => (paused ? sim.resume() : sim.pause())}
+            >
+              <Icon name={paused ? 'play' : 'pause'} />
+              <span class="button__text">{paused ? 'Resume' : 'Pause'}</span>
+            </button>
+          )}
+          {holds.step && (
+            <div class="time-menu__step">
+              <button
+                type="button"
+                class="button time-menu__action"
+                disabled={!(running && paused)}
+                data-testid="step"
+                onClick={() => sim.step()}
+              >
+                <Icon name="step" />
+                <span class="button__text">Step</span>
+              </button>
+              <StepSizeSelect store={store} label="Step size" />
+            </div>
+          )}
+          {holds.reset && (
+            <button
+              type="button"
+              class="button time-menu__action"
+              data-testid="reset"
+              onClick={() => {
+                sim.reset();
+                onDone();
+              }}
+            >
+              <Icon name="reset" />
+              <span class="button__text">Reset</span>
+            </button>
+          )}
+        </div>
+      )}
+      {holds.repair && (
+        <div class="time-menu__actions">
+          <RepairAllButton store={store} after={onDone} />
+        </div>
+      )}
+      <div class="time-menu__speed">
+        <SliderRow
+          id={`time-speed${where}`}
+          def={SPEED_DEF}
+          value={index}
+          text={speedAtText}
+          announce={m.said.value}
+          onInput={(i) => send(i, false)}
+          onCommit={(i) => send(i, true)}
+        />
+      </div>
+      {!holds.step && (
+        <div class="time-menu__row">
+          <label class="time-menu__label" for={`time-step-size${where}`}>
+            Step size
+          </label>
+          <StepSizeSelect store={store} id={`time-step-size${where}`} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The board's status pill: Running, the speed, too busy, or Paused at the sim time (REQ-SIM-023). */
+export function RunPill(props: { store: AppStore }) {
+  const sim = props.store.sim;
+  const running = sim.running.value;
+  const paused = running && sim.paused.value;
+  const text = runStatusText({
+    running,
+    paused,
+    speed: sim.speed.value,
+    pace: running && !paused ? sim.pace.value : null,
+    // Read only while paused, so a running pill doesn't redraw for every snapshot's time.
+    simTime: paused ? sim.simTime.value : 0,
+  });
+  if (text === null) return null;
+  const busy = !paused && text.endsWith('(too busy)');
+  return (
+    <div
+      class={`run-pill${paused ? ' run-pill--paused' : ''}${busy ? ' run-pill--busy' : ''}`}
+      role="status"
+      data-testid="running"
+    >
+      <span class="run-pill__dot" aria-hidden="true" />
+      {text}
+    </div>
   );
 }
 
@@ -174,12 +494,20 @@ export function PasteButton(props: { store: AppStore }) {
   );
 }
 
-export function MeterButton(props: { store: AppStore }) {
+export function MeterButton(props: {
+  store: AppStore;
+  /** Below 700 px on wide screens: opens the Instruments card (Meter / Scope) instead. */
+  card?: boolean;
+}) {
   const { store } = props;
   const e = store.editor;
   const phone = store.layout.value === 'phone';
   const lesson = store.lessons.lesson.value;
-  const on = phone ? e.sheet.value === 'meter' : e.meter.value.mode !== 'off';
+  const on = phone
+    ? e.sheet.value === 'meter'
+    : props.card
+      ? store.instrumentsCard.value
+      : e.meter.value.mode !== 'off';
   if (lesson && !lesson.tools.meter && lesson.start.meter === undefined) return null;
   return (
     <button
@@ -189,11 +517,36 @@ export function MeterButton(props: { store: AppStore }) {
       data-testid="meter-button"
       onClick={() => {
         if (phone) e.openSheet(e.sheet.value === 'meter' ? null : 'meter');
+        else if (props.card) store.instrumentsCard.value = !on;
         else e.setMeterMode(on ? 'off' : 'V');
       }}
     >
       <Icon name="meter" />
       <span class="button__text">Meter</span>
+    </button>
+  );
+}
+
+/**
+ * Scope: opens the oscilloscope card, wide screens from 700 px only; phones and narrower wide
+ * screens reach it from the Instruments sheet or card (REQ-INS-021). Lessons don't offer it yet
+ * (Phase 7a2).
+ */
+export function ScopeButton(props: { store: AppStore }) {
+  const { store } = props;
+  if (store.lessons.lesson.value) return null;
+  const open = store.scope.state.value.open;
+  return (
+    <button
+      type="button"
+      class="button"
+      aria-pressed={open}
+      data-testid="scope-button"
+      title="Oscilloscope: voltage over time"
+      onClick={() => store.scope.toggle()}
+    >
+      <Icon name="scope" />
+      <span class="button__text">Scope</span>
     </button>
   );
 }
@@ -219,7 +572,7 @@ export function PhoneToolbar(props: { store: AppStore }) {
         <WireButton store={store} />
         <MeterButton store={store} />
         <span class="toolbar__sep" aria-hidden="true" />
-        <RunControls store={store} />
+        <RunControls store={store} phone />
         <span class="toolbar__sep" aria-hidden="true" />
         <HistoryButtons store={store} />
       </div>

@@ -12,6 +12,16 @@ import { Leg, LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 export default defineVisual({
   kind: 'diode',
+  /** Black body with its silver cathode band. */
+  binIcon() {
+    return (
+      <>
+        <line x1="2" y1="16" x2="30" y2="16" class="pi-leg" />
+        <rect x="9" y="12" width="14" height="8" rx="2" fill="#2a2a2a" />
+        <rect x="19" y="12" width="2" height="8" fill="#d8d8d8" />
+      </>
+    );
+  },
   bodyRects(pins) {
     const a = pins['anode'];
     const b = pins['cathode'];

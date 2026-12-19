@@ -174,3 +174,42 @@ describe('Tidy key (Phase 5b)', () => {
     expect(e.doc.value.wires.w1?.bendPoints.length).toBeGreaterThan(0);
   });
 });
+
+describe('Run group keys (Phase 7a)', () => {
+  it('REQ-INS-019: Space runs, then pauses and resumes; Stop stays on its button', () => {
+    const s = createAppStore(null, { catalog: testCatalog });
+    const space = key(' ', { boardFocused: true });
+    expect(handleEditKey(space, s)).toBe(true);
+    expect(s.sim.running.value).toBe(true);
+    expect(s.sim.paused.value).toBe(false);
+    expect(handleEditKey(space, s)).toBe(true);
+    expect(s.sim.running.value).toBe(true);
+    expect(s.sim.paused.value).toBe(true);
+    expect(handleEditKey(space, s)).toBe(true);
+    expect(s.sim.running.value).toBe(true);
+    expect(s.sim.paused.value).toBe(false);
+    // Space on a focused button is that button's click, not ours.
+    expect(handleEditKey(key(' '), s)).toBe(false);
+    expect(s.sim.paused.value).toBe(false);
+  });
+
+  it('REQ-INS-019: "." steps by the chosen step size only while paused', () => {
+    const s = createAppStore(null, { catalog: testCatalog });
+    const steps: number[] = [];
+    const step = s.sim.step;
+    s.sim.step = () => {
+      steps.push(s.sim.stepSize.value);
+      step();
+    };
+    expect(handleEditKey(key('.'), s)).toBe(false);
+    s.sim.setRunning(true);
+    expect(handleEditKey(key('.'), s)).toBe(false);
+    s.sim.pause();
+    s.sim.setStepSize(0.1);
+    expect(handleEditKey(key('.'), s)).toBe(true);
+    expect(steps).toEqual([0.1]);
+    // Not while typing a number.
+    expect(handleEditKey(key('.', { targetTag: 'INPUT' }), s)).toBe(false);
+    expect(steps).toEqual([0.1]);
+  });
+});

@@ -3,8 +3,8 @@
  * one plain row per selected part, built the same way as the part card, plus sorting. Pure.
  */
 import type { Catalog } from '../catalog/index.ts';
-import { ratingsOf } from '../catalog/define.ts';
-import type { CircuitDocument, PartId, WireColor, WireId } from '../circuit/document.ts';
+import { cardRatings } from '../catalog/inputs.ts';
+import type { CircuitDocument, InputMap, PartId, WireColor, WireId } from '../circuit/document.ts';
 import type { SelectionSet } from '../circuit/selection.ts';
 import type { Damage, SimSnapshot } from '../sim/snapshot.ts';
 import { limitRows, si, type LimitRow } from './format.ts';
@@ -20,6 +20,8 @@ export interface Load {
   level: LimitRow['level'];
   /** The limit alone, e.g. "20 mA". */
   max: string;
+  /** The live value alone, e.g. "14.9 mA". */
+  value: string;
 }
 
 export interface GroupRow {
@@ -83,7 +85,15 @@ export function countText(set: SelectionSet): string {
 export function loadOf(rows: readonly LimitRow[]): Load | null {
   let best: LimitRow | null = null;
   for (const r of rows) if (!best || r.fraction > best.fraction) best = r;
-  return best && { key: best.key, fraction: best.fraction, level: best.level, max: best.max };
+  return (
+    best && {
+      key: best.key,
+      fraction: best.fraction,
+      level: best.level,
+      max: best.max,
+      value: best.value,
+    }
+  );
 }
 
 export function groupRows(input: {
@@ -93,6 +103,8 @@ export function groupRows(input: {
   running: boolean;
   snapshot: SimSnapshot | null | undefined;
   damage: Readonly<Record<PartId, Damage>>;
+  /** Inputs as set, for limits a part sets itself (a bench supply's; design §2). */
+  inputs?: Readonly<Record<PartId, InputMap>>;
 }): GroupView {
   const { doc, catalog, set, running, snapshot, damage } = input;
   const rows: GroupRow[] = [];
@@ -114,7 +126,7 @@ export function groupRows(input: {
       rows.push({ ...base, live: null, heat, status: running ? status : null });
       continue;
     }
-    const limits = limitRows(ratingsOf(def, variant), {
+    const limits = limitRows(cardRatings(def, variant, input.inputs?.[id]), {
       current: reading.current,
       power: reading.power,
       across: acrossOf(def, reading) ?? 0,

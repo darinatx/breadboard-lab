@@ -5,6 +5,7 @@
  */
 import { parseHoleKey } from '../board/keys.ts';
 import type { Catalog } from '../catalog/index.ts';
+import { normalizeInput } from '../catalog/inputs.ts';
 import { WIRE_COLORS } from '../circuit/document.ts';
 import { err, ok, type Result } from '../core/result.ts';
 import { arr, bool, lit, num, obj, opt, record, str, union, validate } from '../core/schemaKit.ts';
@@ -249,9 +250,11 @@ export function checkSaveFile(f: SaveFileV2, catalog: Catalog): Result<SaveFileV
     for (const [key, value] of Object.entries(values)) {
       const d = defs.find((x) => x.key === key);
       if (!d) return damaged(`${p.label} has no setting "${key}"`);
-      const fits =
-        d.type === 'boolean' ? typeof value === 'boolean' : d.values.includes(value as string);
-      if (!fits) return damaged(`${p.label}'s ${d.label} can't be ${JSON.stringify(value)}`);
+      // Numbers are snapped and clamped rather than refused (Phase 7a design §5.8).
+      const fits = normalizeInput(d, value);
+      if (fits === null)
+        return damaged(`${p.label}'s ${d.label} can't be ${JSON.stringify(value)}`);
+      values[key] = fits;
     }
   }
   for (const probe of ['red', 'black'] as const) {

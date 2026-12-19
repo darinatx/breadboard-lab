@@ -114,6 +114,28 @@ export async function dragTo(
   }
 }
 
+/** Drags a range input's thumb to `fraction` of its track, by mouse or one finger. */
+export async function dragRange(page: Page, range: Locator, fraction: number) {
+  await range.scrollIntoViewIfNeeded();
+  const box = await range.boundingBox();
+  if (!box) throw new Error('range not visible');
+  const min = Number(await range.getAttribute('min'));
+  const max = Number(await range.getAttribute('max'));
+  // The thumb is 20 px across with a fine pointer and --touch (44 px) on touch (Slider row).
+  const half = (await isPhone(page)) ? 22 : 10;
+  const y = box.y + box.height / 2;
+  const thumbAt = (f: number) => ({ x: box.x + half + f * (box.width - 2 * half), y });
+  const now = (Number(await range.inputValue()) - min) / (max - min);
+  // An end is pushed past the track, as a finger or mouse pushed to the end is.
+  const to =
+    fraction <= 0
+      ? { x: box.x - 20, y }
+      : fraction >= 1
+        ? { x: box.x + box.width + 20, y }
+        : thumbAt(fraction);
+  await dragTo(page, thumbAt(now), to, { absolute: false });
+}
+
 export async function center(l: Locator) {
   const b = await l.boundingBox();
   if (!b) throw new Error('not visible');

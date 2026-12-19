@@ -193,11 +193,11 @@ describe('editor', () => {
 
   it('REQ-INS-005: dragging a probe onto a hole sets it; dropping off the board returns it', () => {
     const e = createEditor(testCatalog);
-    e.beginDrag({ kind: 'probe', color: 'red' }, { x: 0, y: 0 });
+    e.beginDrag({ kind: 'probe', probe: 'red' }, { x: 0, y: 0 });
     e.updateDrag(at('c10'));
     e.endDrag();
     expect(e.meter.value.red).toBe('c10');
-    e.beginDrag({ kind: 'probe', color: 'red' }, at('c10'));
+    e.beginDrag({ kind: 'probe', probe: 'red' }, at('c10'));
     e.updateDrag({ x: 30, y: 8.5 });
     e.endDrag();
     expect(e.meter.value.red).toBeNull();

@@ -143,6 +143,8 @@ test('REQ-INS-002: Reset stops, returns the switch to a, and leaves the circuit 
   await expect(sw).toHaveAttribute('data-position', 'a');
   await press(page, page.locator('[data-part-id="S1"] [data-region="actuator"]'));
   await expect(sw).toHaveAttribute('data-position', 'b');
+  // On phones Reset is a row of the Time menu (Phase 7a design §2.1).
+  if (await isPhone(page)) await press(page, visibleButton(page, 'time'));
   await press(page, visibleButton(page, 'reset'));
   await expect(visibleButton(page, 'run')).toHaveAttribute('aria-pressed', 'false');
   await expect(sw).toHaveAttribute('data-position', 'a');

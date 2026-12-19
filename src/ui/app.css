@@ -32,6 +32,10 @@
   --scrim: rgb(0 0 0 / 0.4);
   --touch: 44px;
   --touch-fine: 32px;
+  /* Phase 7a: oscilloscope channels and ground clip (guidelines §2; ≥ 3:1 on --bg). */
+  --scope-1: #f2d43a;
+  --scope-2: #3fd4e6;
+  --scope-ground: #b9c1cf;
   /* Phase 5: the docked lesson panel and dialogs. */
   --lesson-w: 320px;
   --dialog-w: 480px;
@@ -515,6 +519,130 @@ button {
 .part__body--diode {
   fill: #2a2a2a;
 }
+/* Phase 7a parts (REQ-CMP-013…020). */
+.part__body--ceramic {
+  fill: #c9772f;
+}
+.part__code,
+.part__can-text {
+  fill: #f4efe6;
+  font-size: 0.42px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.part__body--electrolytic {
+  fill: #1f3f7a;
+}
+.part__elec-stripe {
+  fill: #b9c6d8;
+}
+.part__elec-minus {
+  stroke: #1f3f7a;
+  stroke-width: 0.1;
+}
+.part__burst-top {
+  fill: #5a5f68;
+  stroke: #222;
+  stroke-width: 0.06;
+}
+.part__body--pot {
+  fill: #2f6fa8;
+}
+.part__knob {
+  fill: #e6e2d8;
+  stroke: #555;
+  stroke-width: 0.06;
+}
+[data-knob] {
+  cursor: grab;
+}
+.part__knob-pointer {
+  stroke: #222;
+  stroke-width: 0.14;
+  stroke-linecap: round;
+}
+.part__body--ldr {
+  fill: #c9a24a;
+}
+.part__ldr-track {
+  fill: none;
+  stroke: #8a3b1f;
+  stroke-width: 0.08;
+}
+.part__sun {
+  fill: #ffd23f;
+  stroke: #9a7a10;
+  stroke-width: 0.04;
+}
+.part__body--thermistor {
+  fill: #3b3b3b;
+}
+.part__tag {
+  fill: #f4efe6;
+  stroke: #555;
+  stroke-width: 0.04;
+}
+.part__tag-text {
+  fill: #222;
+  font-size: 0.36px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.part__body--zener {
+  fill: #e07b2a;
+  fill-opacity: 0.85;
+}
+.part__zener-band {
+  fill: #1a1a1a;
+}
+.part__zener-code {
+  fill: #1a1a1a;
+  font-size: 0.32px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.part__body--supply {
+  fill: #3a3f47;
+}
+.part__readout {
+  fill: #101410;
+}
+.part__readout-text {
+  fill: #7dff8a;
+  font-family: ui-monospace, monospace;
+  font-size: 0.7px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.part__lamp--cv,
+.part__lamp--on {
+  fill: #3fd65a;
+}
+.part__lamp--cc {
+  fill: #ff4d3d;
+}
+.part__lamp--off {
+  fill: #444;
+}
+.part__post--plus {
+  fill: #d33;
+}
+.part__post--minus {
+  fill: #222;
+  stroke: #888;
+  stroke-width: 0.04;
+}
+.part__body--usb {
+  fill: #d9dbe0;
+  stroke: #777;
+  stroke-width: 0.05;
+}
+.part__usb-port {
+  fill: #2b2f36;
+}
+.part__body--usb ~ .part__text {
+  fill: #222;
+}
 .part__band {
   fill: #d8d8d8;
 }
@@ -942,6 +1070,11 @@ button {
   height: 20px;
   flex: none;
 }
+/* A kind with no icon of its own (PartIcon fallback). */
+.part-icon__chip {
+  fill: var(--surface-2);
+  stroke: var(--line);
+}
 .bin__name {
   white-space: nowrap;
 }
@@ -949,6 +1082,15 @@ button {
 .bin__pick {
   flex: 1 0 auto;
   gap: var(--space-2);
+}
+/* A tight row (guidelines: Bin row fit): one step smaller name, then one step smaller value. */
+.bin__entry:is([data-fit='1'], [data-fit='2']) .bin__name {
+  font-size: var(--text-sm);
+}
+.bin__entry[data-fit='2'] .value {
+  gap: var(--space-1);
+  padding-left: var(--space-1);
+  font-size: var(--text-xs);
 }
 .bin__popover {
   position: absolute;
@@ -1136,6 +1278,36 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/*
+ * A name that doesn't fit beside the label takes its own line under the label and the icon
+ * actions, full width (guidelines: Panel; ui/headFit.ts sets data-wrap before paint).
+ */
+.inspector__head[data-wrap] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: 0;
+}
+.inspector__head[data-wrap] > .inspector__title {
+  display: contents;
+}
+.inspector__head[data-wrap] .inspector__label {
+  grid-row: 1;
+  grid-column: 1;
+}
+.inspector__head[data-wrap] > :not(.inspector__title) {
+  grid-row: 1;
+  grid-column: 2;
+}
+.inspector__head[data-wrap] .inspector__name {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  text-overflow: clip;
+}
 .inspector__tools {
   display: flex;
   gap: var(--space-1);
@@ -1173,6 +1345,14 @@ button {
 }
 .inspector__state--on {
   color: var(--ok);
+}
+.inspector__state--warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.inspector__state--danger {
+  color: var(--danger);
+  font-weight: 600;
 }
 .tiles {
   display: flex;
@@ -1287,7 +1467,7 @@ button {
   box-shadow: none;
 }
 .bottom-sheet--fit {
-  max-height: 90%;
+  max-height: calc((100% - var(--sheet-clear, 0px)) * 0.9);
 }
 .meter__probe-hint {
   margin: var(--space-2) 0 0;
@@ -1462,11 +1642,12 @@ button {
   font-size: var(--text-sm);
   min-height: var(--touch);
 }
+/* A sheet sits on the selection bar while it shows (guidelines: Sheet; BottomSheet.tsx). */
 .bottom-sheet {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--sheet-clear, 0px);
   z-index: 15;
   display: flex;
   flex-direction: column;
@@ -1530,7 +1711,7 @@ button {
 }
 /* Narrow desktops: header tool buttons put the label under the icon, as on the phone toolbar,
    so "press Wire" in a lesson always names something on screen. */
-@container shell (max-width: 1439px) {
+@container shell (max-width: 1979px) {
   .bar .bar__tools .button {
     flex-direction: column;
     justify-content: center;
@@ -1562,7 +1743,7 @@ button {
   }
 }
 /* The narrowest desktops: the back button is an arrow too, so the tool labels still fit. */
-@container shell (max-width: 799px) {
+@container shell (max-width: 859px) {
   .bar .bar__back .button__text {
     position: absolute;
     width: 1px;
@@ -1840,6 +2021,118 @@ button {
   height: 8px;
   border-radius: 50%;
   background: var(--ok);
+}
+/* Paused is a resting state; too busy is a warning (Phase 7a §2.1). */
+.run-pill--paused .run-pill__dot {
+  background: var(--muted);
+}
+.run-pill--busy .run-pill__dot {
+  background: var(--warn);
+}
+/* Run group: the Time button and its menu of speeds and step sizes (Phase 7a §2.1). */
+.time-menu {
+  position: relative;
+  display: flex;
+}
+.time-menu__menu {
+  position: absolute;
+  top: 100%;
+  /* Opens leftward from Time, so it never runs past the window's right edge. */
+  right: 0;
+  z-index: 50;
+  /* Wide enough for a speed slider with room to drag. */
+  min-width: calc(var(--touch) * 6);
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+/* On short phones the sheet scrolls rather than push Pause and Step off the top. */
+.time-menu__menu.menu--sheet {
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+/* One row: Pause, Step with its size, Reset (design §2.1). */
+.time-menu__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.time-menu__action {
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
+}
+.time-menu__step {
+  display: flex;
+  flex: 2 1 auto;
+  gap: var(--space-1);
+}
+.time-menu__step > .value-select {
+  align-self: stretch;
+}
+.time-menu__step .value-select__control {
+  height: 100%;
+}
+.time-menu__actions > .button {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.time-menu__speed {
+  padding: 0 var(--space-1);
+}
+.time-menu__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 var(--space-1);
+}
+.time-menu__label {
+  color: var(--muted);
+}
+@media (pointer: fine) {
+  .time-menu__actions .button {
+    min-height: var(--touch-fine);
+  }
+}
+/* Value select (guidelines §3): a native select drawn like the value menu's button. */
+.value-select {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.value-select__control {
+  appearance: none;
+  min-height: var(--touch);
+  padding: 0 calc(var(--space-2) + var(--space-4)) 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.value-select__control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.value-select .value__chevron {
+  position: absolute;
+  right: var(--space-2);
+  pointer-events: none;
+}
+@media (pointer: fine) {
+  .value-select__control {
+    min-height: var(--touch-fine);
+  }
+}
+.menu__item:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: none;
 }
 .panel-float {
   position: absolute;
@@ -2970,4 +3263,600 @@ button {
 .segmented__option:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* ── Phase 7a: Slider row (guidelines §3; REQ-INS-025, REQ-UI-011) ───────────────────────── */
+.inspector__note {
+  margin: 0;
+}
+.slider-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.slider-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.slider-row__label {
+  color: var(--muted);
+}
+.slider-row__value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.slider-row__track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.slider-row__step:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.slider-row__hint {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.slider {
+  --thumb: var(--touch);
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--touch);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.slider:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.slider::-webkit-slider-runnable-track {
+  height: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--fill, 0%),
+    var(--surface-2) var(--fill, 0%)
+  );
+}
+.slider::-moz-range-track {
+  height: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.slider::-moz-range-progress {
+  height: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+}
+.slider::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((var(--space-2) - var(--thumb)) / 2);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--fg);
+  appearance: none;
+}
+.slider::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--fg);
+}
+.slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: fine) {
+  .slider {
+    --thumb: 20px;
+  }
+  .slider-row__step {
+    min-width: var(--touch-fine);
+    min-height: var(--touch-fine);
+    font-size: var(--text-lg);
+  }
+}
+
+/* ── Phase 7a: oscilloscope (guidelines: Scope card) ────────────────────── */
+.scope-float {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  width: 360px;
+  /* Always inside the board area, like the meter card. */
+  max-width: calc(100% - 2 * var(--space-3));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  z-index: 4;
+}
+/* Below 700 px on wide screens: the meter and scope share one card where the meter goes, as
+   on phones (guidelines: Scope card). */
+.instruments-float {
+  width: 360px;
+  /* Clear of the zoom buttons above it, like the scope card. */
+  max-height: calc(100% - 3 * var(--space-3) - var(--touch));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.panel__head + .instruments {
+  margin-top: var(--space-2);
+}
+.instruments .panel {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.scope-float > .panel {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.panel__head + .scope__body {
+  margin-top: var(--space-2);
+}
+.scope__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.instruments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* The probe line: CH1 and its switch, CH2 and its switch, Ground, in one row under the screen
+   (guidelines: Scope card). Chips stay --touch tall and share what the switches leave; at
+   326 px "No probe", "No probe" and "− rail, row 61" fit, and Ground wraps under only if a
+   wider font leaves no room. */
+.scope__probes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.scope__probe {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.scope__chip {
+  flex: 1 1 auto;
+  min-height: var(--touch);
+  justify-content: center;
+  padding: var(--space-1);
+  border: 1px dashed var(--line);
+  color: inherit;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+}
+.scope__chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.scope__chip .tile__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.scope__chip .tile__value {
+  font-size: var(--text-sm);
+}
+.scope__grip {
+  flex: none;
+  width: 6px;
+  height: 12px;
+  border-radius: var(--radius-sm);
+}
+.scope__grip--ch1,
+.scope__dot--1 {
+  background: var(--scope-1);
+}
+.scope__grip--ch2,
+.scope__dot--2 {
+  background: var(--scope-2);
+}
+.scope__grip--ground {
+  background: var(--scope-ground);
+}
+.scope__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.scope__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+/* The reference hint reads with the probe line above it. */
+.scope__probes + .scope__hint {
+  margin-top: calc(-1 * var(--space-2));
+}
+/* A Switch on its own (guidelines: Switch); its accessible name is the channel. */
+.switch {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.switch[aria-checked='true'] .switch__track {
+  background: var(--accent);
+}
+.switch[aria-checked='true'] .switch__thumb {
+  transform: translateX(18px);
+}
+.scope__screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+/* The box sets the screen's 16:10; the drawing stretches to it (its own 5:4 ratio would
+   otherwise set the height). */
+.scope__svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scope__grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.scope__grid--mid {
+  stroke: var(--muted);
+  stroke-opacity: 0.5;
+}
+.scope__trace {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.scope__trace--1,
+.scope__level-line--1 {
+  stroke: var(--scope-1);
+}
+.scope__trace--2,
+.scope__level-line--2 {
+  stroke: var(--scope-2);
+}
+.scope__zero--1 {
+  fill: var(--scope-1);
+}
+.scope__zero--2 {
+  fill: var(--scope-2);
+}
+.scope__level-line {
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.scope__status {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+/* The trigger level: a marker on the right edge, a --touch hit area, dragged up and down. */
+.scope__level {
+  position: absolute;
+  right: 0;
+  width: var(--touch);
+  height: var(--touch);
+  display: grid;
+  justify-items: end;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  transform: translateY(-50%);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.scope__level:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.scope__level-mark {
+  width: 12px;
+  height: 14px;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.scope__level--1 .scope__level-mark {
+  background: var(--scope-1);
+}
+.scope__level--2 .scope__level-mark {
+  background: var(--scope-2);
+}
+.scope__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.scope__controls > .button,
+.scope__trigger-button {
+  min-height: var(--touch);
+  gap: var(--space-2);
+}
+.scope__menu {
+  position: static;
+  min-width: 0;
+}
+.scope__channels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.scope__channel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.scope__channel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+.scope__readouts .tile {
+  flex-basis: 40%;
+}
+.scope__sub {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.scope__off {
+  align-self: flex-start;
+}
+.stepper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.stepper__label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.stepper__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.stepper__value {
+  flex: 1 1 auto;
+  min-width: calc(var(--touch) + var(--space-3));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+@media (pointer: fine) {
+  .stepper__step {
+    min-width: var(--touch-fine);
+    min-height: var(--touch-fine);
+    font-size: var(--text-lg);
+  }
+  .scope__controls > .button,
+  .scope__trigger-button {
+    min-height: var(--touch-fine);
+  }
+}
+
+/* Scope probes on the board, in the scope colors (guidelines §2: probes and leads). */
+.probe--ch1 .probe__grip,
+.probe--ch1 .probe__shaft {
+  fill: var(--scope-1);
+  stroke: var(--scope-1);
+}
+.probe--ch2 .probe__grip,
+.probe--ch2 .probe__shaft {
+  fill: var(--scope-2);
+  stroke: var(--scope-2);
+}
+.probe--ground .probe__grip,
+.probe--ground .probe__shaft {
+  fill: var(--scope-ground);
+  stroke: var(--scope-ground);
+}
+.probe--ch1 .probe__grip,
+.probe--ch2 .probe__grip,
+.probe--ground .probe__grip {
+  stroke: none;
+}
+.probe__mark {
+  fill: var(--bg);
+  font-size: 0.7px; /* ui-lint: allow — board units */
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+/* ── Phase 7a: pinned cards (guidelines: Pinned card; REQ-INS-024) ──────── */
+/* Wide: the inspector and the pinned cards stack in one floating column on the same side. */
+.side-stack {
+  position: absolute;
+  right: var(--space-3);
+  /* Below the header and the zoom row, like Settings and Help (guidelines §4). */
+  top: calc(var(--touch) * 2 + var(--space-3) * 3 + 1px);
+  max-height: calc(100% - var(--touch) * 2 - var(--space-3) * 4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  z-index: 5;
+  pointer-events: none;
+}
+.side-stack[data-side='left'] {
+  align-items: flex-start;
+}
+.side-stack > * {
+  pointer-events: auto;
+}
+/* In the stack the inspector keeps its own scrolling (the Reading table's sticky heading). */
+.side-stack > .side--inspector {
+  position: static;
+  max-height: none;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+/* Where the column is short (a card below it), both give up height in proportion and scroll. */
+.pinned-cards {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-lg);
+}
+.pinned-cards > .pinned {
+  flex: none;
+}
+.panel.pinned {
+  width: 260px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  font-size: var(--text-md);
+}
+.pinned__head .inspector__label {
+  font-size: var(--text-md);
+}
+.pinned__sub:empty {
+  display: none;
+}
+.pinned__unpin,
+.pin-strip .pinned__unpin {
+  flex: none;
+  border-color: transparent;
+  color: var(--accent);
+}
+.inspector__icon--on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@media (pointer: fine) {
+  .pinned__unpin {
+    min-width: var(--touch-fine);
+    min-height: var(--touch-fine);
+  }
+}
+/* Row form (wide): where the column can't show the cards in full under the inspector card, each
+   pinned card is one line like the phone strip, all of them (pinFit.ts; guidelines: Pinned card).
+   The rows keep their height; the inspector card scrolls instead. */
+.pinned__row {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pinned-cards[data-rows] {
+  flex: none;
+  overflow: visible;
+}
+.pinned-cards[data-rows] > .panel.pinned {
+  gap: 0;
+  padding: 0 var(--space-1);
+}
+.pinned-cards[data-rows] > .pinned > :not(.pinned__row) {
+  display: none;
+}
+.pinned-cards[data-rows] .pinned__row {
+  display: flex;
+}
+
+/* Phone: one strip on top of the open sheet, or above the toolbar. */
+.pin-strip-host {
+  display: contents;
+}
+.pin-strip {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  margin-bottom: var(--space-2);
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--shadow);
+}
+.pin-strip__open,
+.pinned__open {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pin-strip__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pin-strip__open:focus-visible,
+.pinned__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* A wide pinned row is fine-pointer height where the pointer allows (guidelines: Pinned card). */
+@media (pointer: fine) {
+  .pinned__open {
+    min-height: var(--touch-fine);
+  }
+}
+/* The hole readout moves up, clear of the strip. */
+.stage:has(.pin-strip) .readout {
+  bottom: calc(var(--touch) + var(--space-2) * 2 + var(--space-3));
 }

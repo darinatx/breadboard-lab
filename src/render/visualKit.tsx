@@ -61,3 +61,29 @@ export function LegEnd(props: { at: Point; pin: string; grab?: boolean }) {
     />
   );
 }
+
+/**
+ * Bold text on a bin icon (guidelines: Bin row), centered on x with its baseline at y. Text
+ * wider than `maxWidth` is squeezed to fit. A plain function, not a component, so the icon's
+ * tree holds the text itself.
+ */
+export function iconText(
+  text: string,
+  at: { x: number; y: number; size: number; fill: string; maxWidth: number },
+) {
+  // Bold digits are about 0.6 em wide.
+  const squeeze = text.length * at.size * 0.6 > at.maxWidth;
+  return (
+    <text
+      x={at.x}
+      y={at.y}
+      fill={at.fill}
+      font-size={at.size}
+      font-weight="700"
+      text-anchor="middle"
+      {...(squeeze ? { textLength: at.maxWidth, lengthAdjust: 'spacingAndGlyphs' } : {})}
+    >
+      {text}
+    </text>
+  );
+}

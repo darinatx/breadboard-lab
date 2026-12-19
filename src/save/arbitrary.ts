@@ -6,6 +6,7 @@
 import fc from 'fast-check';
 import { allHoleKeys, type HoleKey } from '../board/keys.ts';
 import type { Catalog } from '../catalog/index.ts';
+import { inputFromIndex } from '../catalog/inputs.ts';
 import { WIRE_COLORS, type PlacedPart, type Wire } from '../circuit/document.ts';
 import type { Circuit, InputState } from './format.ts';
 
@@ -82,13 +83,15 @@ export function arbitraryCircuit(
         if (ps.bodySide !== undefined) part.bodySide = ps.bodySide;
         parts[id] = part;
         if (ps.setInputs && def.inputs?.length) {
-          const values: Record<string, boolean | string> = {};
+          const values: Record<string, boolean | string | number> = {};
           def.inputs.forEach((d, k) => {
             const pick = ps.inputPicks[k % 2] ?? 0;
             values[d.key] =
               d.type === 'boolean'
                 ? pick % 2 === 1
-                : (d.values[pick % d.values.length] ?? d.default);
+                : d.type === 'enum'
+                  ? (d.values[pick % d.values.length] ?? d.default)
+                  : inputFromIndex(d, pick);
           });
           inputs[id] = values;
         }

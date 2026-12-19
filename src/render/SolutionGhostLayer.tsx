@@ -104,7 +104,7 @@ export function SolutionGhostLayer(props: { store: AppStore; ghost: SolutionGhos
       {ghost.meter &&
         (['black', 'red'] as const).map((c) => {
           const at = holePoint(ghost.meter![c]);
-          return at ? <Probe key={c} color={c} at={at} ghost /> : null;
+          return at ? <Probe key={c} probe={c} at={at} ghost /> : null;
         })}
     </g>
   );

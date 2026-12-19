@@ -5,6 +5,7 @@
  */
 import type { HoleKey } from '../board/keys.ts';
 import type { Point } from '../board/geometry.ts';
+import type { ProbeId } from '../circuit/layout.ts';
 import { panBy, zoomAt, type Rect, type Size, type Viewport } from '../render/viewport.ts';
 import { classifyWheel, type DetectedInput, type WheelInput, type WheelMode } from './wheel.ts';
 
@@ -18,9 +19,14 @@ export const MOUSE_SLOP_PX = 4;
 
 /** What a press landed on (Phase 3 design §9.1). */
 export type Target =
-  | { kind: 'part'; id: string; region: 'body' | 'actuator' | 'dome' | `leg:${string}` }
+  | {
+      kind: 'part';
+      id: string;
+      region: 'body' | 'actuator' | 'dome' | 'knob' | `leg:${string}`;
+    }
   | { kind: 'wire'; id: string; region: 'line' | 'end:from' | 'end:to' | `bend:${number}` }
-  | { kind: 'probe'; color: 'red' | 'black' }
+  /** A meter or scope probe on the board (REQ-INS-005, REQ-INS-021). */
+  | { kind: 'probe'; probe: ProbeId }
   | { kind: 'hole'; key: HoleKey }
   | { kind: 'empty' };
 
@@ -75,7 +81,10 @@ export type Effect =
   | { type: 'hoverPoint'; p: Point | null }
   | { type: 'contextMenu'; target: ItemTarget; p: Point }
   | { type: 'actuator'; partId: string; down: boolean }
-  | { type: 'latch'; partId: string };
+  | { type: 'latch'; partId: string }
+  /** A pot's knob turned by dragging (REQ-CMP-015): travel is right + up, in pixels from the press. */
+  | { type: 'knob'; partId: string; phase: 'start' | 'end' }
+  | { type: 'knob'; partId: string; phase: 'move'; travel: number };
 
 export interface Context {
   viewport: Viewport;
@@ -129,6 +138,15 @@ type Mode =
       moved: boolean;
     }
   | { kind: 'actuating'; id: number; partId: string; then: 'release' | 'latch' | 'unlatch' }
+  /** A press on a knob: a tap selects the part, a drag turns the knob (REQ-CMP-015). */
+  | {
+      kind: 'turning';
+      id: number;
+      pointer: PointerKind;
+      partId: string;
+      start: Point & { t: number };
+      moved: boolean;
+    }
   | {
       kind: 'wiringPress';
       id: number;
@@ -188,7 +206,7 @@ function pinchViewport(
 }
 
 const targetKey = (t: ItemTarget) =>
-  t.kind === 'probe' ? `probe:${t.color}` : `${t.kind}:${t.id}:${t.region}`;
+  t.kind === 'probe' ? `probe:${t.probe}` : `${t.kind}:${t.id}:${t.region}`;
 
 const isItem = (t: Target): t is ItemTarget =>
   t.kind === 'part' || t.kind === 'wire' || t.kind === 'probe';
@@ -297,6 +315,19 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
             { type: 'actuator', partId, down: true },
           ]);
         }
+        if (target.kind === 'part' && target.region === 'knob' && tool === 'select') {
+          return out(
+            {
+              kind: 'turning',
+              id: e.id,
+              pointer: e.pointer,
+              partId: target.id,
+              start: { ...p, t: e.t },
+              moved: false,
+            },
+            [...touchFx, { type: 'setHover', hole: null }],
+          );
+        }
         if (tool === 'wiring' && target.kind === 'hole') {
           return out(
             {
@@ -345,6 +376,14 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
         return out(
           { kind: 'pinching', a, b: { id: e.id, start: p, cur: p }, startViewport: ctx.viewport },
           [{ type: 'cancelTimer' }, { type: 'cancelDrag' }],
+        );
+      }
+      if (m.kind === 'turning') {
+        // Second finger: the knob keeps where it got to, and the fingers pinch (REQ-MOB-002).
+        const a: Finger = { id: m.id, start: p, cur: p };
+        return out(
+          { kind: 'pinching', a, b: { id: e.id, start: p, cur: p }, startViewport: ctx.viewport },
+          m.moved ? [{ type: 'knob', partId: m.partId, phase: 'end' }] : [],
         );
       }
       // Touch / pen.
@@ -411,6 +450,17 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
       }
       if (m.kind === 'draggingItem' && e.id === m.id) {
         return out(m, [{ type: 'updateDrag', p, pointer: m.pointer }]);
+      }
+      if (m.kind === 'turning' && e.id === m.id) {
+        const slop = m.pointer === 'mouse' ? MOUSE_SLOP_PX : MOVE_SLOP_PX;
+        if (!m.moved && dist(p, m.start) <= slop) return out(m);
+        const travel = p.x - m.start.x - (p.y - m.start.y);
+        const turn: Effect = { type: 'knob', partId: m.partId, phase: 'move', travel };
+        if (m.moved) return out(m, [turn]);
+        return out({ ...m, moved: true }, [
+          { type: 'knob', partId: m.partId, phase: 'start' },
+          turn,
+        ]);
       }
       if (m.kind === 'areaPress' && e.id === m.id) {
         // Areas and the paste ghost follow the pointer itself: no touch offset.
@@ -497,6 +547,20 @@ export function step(s: GestureState, e: GestureEvent, ctx: Context): StepResult
         });
       }
       if (m.kind === 'menuHold' && e.id === m.id) return out({ kind: 'idle' });
+      if (m.kind === 'turning' && e.id === m.id) {
+        if (m.moved)
+          return out({ kind: 'idle' }, [{ type: 'knob', partId: m.partId, phase: 'end' }]);
+        if (e.type === 'cancel') return out({ kind: 'idle' });
+        // Not turned: a tap on the part's body (REQ-INT-013).
+        const target: ItemTarget = { kind: 'part', id: m.partId, region: 'body' };
+        const key = targetKey(target);
+        const t = s.lastItemTap;
+        const double =
+          !!t && t.key === key && e.t - t.t <= DOUBLE_TAP_MS && dist(p, t) <= DOUBLE_TAP_PX;
+        return out({ kind: 'idle' }, [{ type: 'tapItem', target, p, double }], {
+          lastItemTap: double ? null : { ...p, t: e.t, key },
+        });
+      }
       if (m.kind === 'draggingItem' && e.id === m.id) {
         return out({ kind: 'idle' }, [
           e.type === 'up' ? { type: 'endDrag' } : { type: 'cancelDrag' },
@@ -583,6 +647,9 @@ export function reset(s: GestureState): StepResult {
         : []),
       ...(s.mode.kind === 'actuating' && s.mode.then !== 'unlatch'
         ? [{ type: 'actuator', partId: s.mode.partId, down: false } as Effect]
+        : []),
+      ...(s.mode.kind === 'turning' && s.mode.moved
+        ? [{ type: 'knob', partId: s.mode.partId, phase: 'end' } as Effect]
         : []),
     ],
   };

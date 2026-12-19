@@ -11,7 +11,28 @@ export interface PinDef {
 
 export type InputDef =
   | { key: string; label: string; type: 'boolean'; default: boolean }
-  | { key: string; label: string; type: 'enum'; values: readonly string[]; default: string };
+  | { key: string; label: string; type: 'enum'; values: readonly string[]; default: string }
+  /** A slider (REQ-INS-025): snapped to `step`, clamped to [min, max] everywhere. */
+  | {
+      key: string;
+      label: string;
+      type: 'number';
+      min: number;
+      max: number;
+      step: number;
+      default: number;
+      unit: string;
+      /** Words for ranges of the value, each from `at` up ("Room light"). */
+      words?: readonly { at: number; text: string }[];
+      /** The part's knob on the board turns this input: drag and arrow keys (REQ-CMP-015). */
+      knob?: boolean;
+      /**
+       * The rating this input sets as the part's card shows it (Phase 7a design §2, Limits as
+       * set): the bench supply's current limit is its max current. The engine keeps the rated
+       * value for heat and failures.
+       */
+      rating?: 'maxCurrent';
+    };
 
 export interface VariantDef {
   /** Permanent id, used by saves and lessons. Never rename. */
@@ -36,18 +57,25 @@ export interface Ratings {
   maxPower?: number;
   /** V; the junction's breakdown voltage. */
   maxReverseVoltage?: number;
+  /** V; capacitors: load (V / max)² with the first pin positive (REQ-FAIL-022). */
+  maxWorkingVoltage?: number;
+  /** V; electrolytics: load (V / max)² with the first pin negative (REQ-FAIL-021). */
+  maxReverseWorkingVoltage?: number;
 }
 
 /** What happens when a part's heat reaches 1 (Phase 4 design §3). */
 export interface FailureDef {
-  kind: 'burned-out' | 'overheated' | 'blown';
-  /** Open circuit, or numeric params multiplied (battery: rInternal × 20). */
-  effect: 'open' | { scale: Readonly<Record<string, number>> };
+  kind: 'burned-out' | 'overheated' | 'blown' | 'vented';
+  /**
+   * Open circuit; numeric params multiplied (battery: rInternal × 20); or 'model': the part is
+   * rebuilt with `params.damaged` set to its `failureDetail` (Zener short, pot side; ADR-016).
+   */
+  effect: 'open' | 'model' | { scale: Readonly<Record<string, number>> };
   sound: 'pop' | 'crackle' | 'snap' | 'sizzle';
 }
 
 export type PartCategory =
-  'power' | 'passive' | 'protection' | 'semiconductor' | 'io' | 'ic' | 'instrument';
+  'power' | 'passive' | 'capacitor' | 'protection' | 'semiconductor' | 'io' | 'ic' | 'instrument';
 
 /** Offset of a pin from pin 1 at rotation 0, in board units (Phase 3 design §3.2). */
 export interface PinOffset {
@@ -60,6 +88,11 @@ export interface PartDef {
   kind: string;
   category: PartCategory;
   name: string;
+  /**
+   * Shorter name for the parts-bin row where its group heading says the rest ("Ceramic" under
+   * Capacitors); `name` is used everywhere else (Phase 7a design §2 parts bin).
+   */
+  binName?: string;
   description: string;
   pins: readonly PinDef[];
   variants: readonly VariantDef[];
@@ -116,6 +149,34 @@ export interface StampContext extends SolutionView {
   readonly sourceScale: number;
 }
 
+/** How the engine is solving this instant (Phase 7a design §3.1; ADR-016). */
+export interface StepInfo {
+  /**
+   * dc: no state (stateless circuits). hold: state as a source (instantaneous solves).
+   * open: unpowered, state frozen. be / trap: integration over a step of `h` seconds.
+   */
+  method: 'dc' | 'hold' | 'open' | 'be' | 'trap';
+  h: number;
+}
+
+/** Parts whose behavior depends on time (capacitors; REQ-SIM-019). The engine owns the state. */
+export interface Reactive {
+  readonly stateSize: number;
+  /** Capacitances for choosing the step (design §5.2): C between local terminals a and b. */
+  capacitances(): ReadonlyArray<{ a: number; b: number; c: number }>;
+  stampState(ctx: StampContext, inputs: InputMap, step: StepInfo, state: Float64Array): void;
+  /** After a step converges: write the new state. */
+  commit(view: SolutionView, inputs: InputMap, step: StepInfo, state: Float64Array): void;
+}
+
+/** Slow internal state updated once per interval (the USB port's cut-off; REQ-CMP-020). */
+export interface Discrete {
+  readonly stateSize: number;
+  stampState(ctx: StampContext, inputs: InputMap, state: Float64Array): void;
+  /** Returns true when the state changed in a way that needs a new solve. */
+  update(view: SolutionView, inputs: InputMap, dt: number, state: Float64Array): boolean;
+}
+
 export interface DeviceReading {
   /** Current into the part at each pin, in definition pin order. */
   pinCurrents: number[];
@@ -132,7 +193,12 @@ export interface Device {
   paths(inputs: InputMap): ReadonlyArray<readonly [number, number]>;
   stamp(ctx: StampContext, inputs: InputMap): void;
   beginSolve?(): void;
-  reading(view: SolutionView, inputs: InputMap): DeviceReading;
+  /** `state` is the part's reactive or discrete state, when it has one. */
+  reading(view: SolutionView, inputs: InputMap, state?: Float64Array): DeviceReading;
+  readonly reactive?: Reactive;
+  readonly discrete?: Discrete;
+  /** 'model' failure effect: what failed, from the solution at the failure (pot: 'A' or 'B'). */
+  failureDetail?(view: SolutionView, inputs: InputMap): string;
 }
 
 export interface PartModel {

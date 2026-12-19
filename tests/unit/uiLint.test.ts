@@ -69,4 +69,24 @@ describe('UI token lint', () => {
     const css = readFileSync(new URL('../../src/ui/app.css', import.meta.url), 'utf8');
     expect(lintCss(css).map((f) => `${f.line} ${f.prop}: ${f.value}`)).toEqual([]);
   });
+
+  it('REQ-UI-011: the scope tokens exist and are at least 3:1 on the background', () => {
+    const css = readFileSync(new URL('../../src/ui/app.css', import.meta.url), 'utf8');
+    const token = (name: string) => css.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1];
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const bg = token('--bg');
+    expect(bg).toBeDefined();
+    for (const name of ['--scope-1', '--scope-2', '--scope-ground']) {
+      const fg = token(name);
+      expect(fg, name).toBeDefined();
+      const [hi, lo] = [lum(fg!), lum(bg!)].sort((a, b) => b - a);
+      expect((hi! + 0.05) / (lo! + 0.05), name).toBeGreaterThanOrEqual(3);
+    }
+  });
 });

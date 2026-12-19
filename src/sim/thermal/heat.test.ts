@@ -12,6 +12,16 @@ describe('heat', () => {
     expect(loadOf({}, { current: 9, power: 9 })).toBe(0);
   });
 
+  it('REQ-FAIL-021, REQ-FAIL-022: voltage ratings load (V/Vmax)² forward and (V/Vrev)² reverse', () => {
+    const can = { maxWorkingVoltage: 16, maxReverseWorkingVoltage: 1 };
+    expect(loadOf(can, { current: 0, power: 0, voltage: 20 })).toBeCloseTo(1.5625, 12);
+    expect(loadOf(can, { current: 0, power: 0, voltage: 15 })).toBeLessThan(1);
+    expect(loadOf(can, { current: 0, power: 0, voltage: -9 })).toBeCloseTo(81, 12);
+    expect(loadOf(can, { current: 0, power: 0, voltage: -0.5 })).toBeCloseTo(0.25, 12);
+    expect(loadOf({ maxWorkingVoltage: 50 }, { current: 0, power: 0, voltage: -60 })).toBe(0);
+    expect(loadOf(can, { current: 0, power: 0 })).toBe(0);
+  });
+
   it('REQ-FAIL-002: heat follows the exact solution of dH/dt = (s − H)/τ', () => {
     expect(advanceHeat(0, 4, 5, 0.5)).toBeCloseTo(4 * (1 - Math.exp(-0.1)), 12);
     expect(advanceHeat(1, 0, 5, 5)).toBeCloseTo(Math.exp(-1), 12);

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { testCatalog } from '../../tests/helpers/testCatalog.ts';
-import { createEngine } from '../sim/engine.ts';
+import { circuit } from '../circuit/builder.ts';
+import { createEngine, type Engine } from '../sim/engine.ts';
+import type { ScopeFrame } from '../sim/instruments/scope.ts';
 import { REFERENCE_CIRCUITS } from '../sim/reference/circuits.ts';
 import type { SimSnapshot } from '../sim/snapshot.ts';
 import { createInlineWorker, createSimHost } from './host.ts';
@@ -33,7 +35,7 @@ function fakeWorker() {
   return w;
 }
 const snap = (revision: number): FromWorker => ({
-  v: 3,
+  v: 4,
   type: 'snapshot',
   snapshot: { revision, status: 'ok', nodeVoltages: [], parts: {}, diagnostics: [] },
 });
@@ -49,6 +51,32 @@ describe('simulation host', () => {
     expect(got).toHaveLength(1); // revision 1 was superseded by 2 before it arrived
     expect(got[0]?.revision).toBe(2);
     expect(got[0]?.parts['D1']?.outputs['lit']).toBe(true);
+  });
+
+  it('REQ-INS-025, REQ-SAVE-001: inputs set before their circuit loads reach the engine', async () => {
+    // Opening a saved circuit sets its inputs in the same batch as the document, so the
+    // inputs can be sent before the circuit itself.
+    const engine = createEngine(testCatalog);
+    const host = createSimHost(() => createInlineWorker(engine));
+    const got: SimSnapshot[] = [];
+    host.onSnapshot((s) => got.push(s));
+    host.load({ ...r9, parts: {}, wires: {} });
+    host.setInput('S1', 'pressed', true);
+    const last = host.load(r9);
+    await flush();
+    expect(host.latestRevision).toBe(last);
+    expect(got.at(-1)?.revision).toBe(last);
+    expect(got.at(-1)?.parts['D1']?.outputs['lit']).toBe(true);
+  });
+
+  it('REQ-INS-025: a load does not re-send inputs the worker already has', () => {
+    const w = fakeWorker();
+    const host = createSimHost(() => w);
+    host.load(r9);
+    host.setInput('S1', 'pressed', true);
+    w.sent.length = 0;
+    host.load(r9);
+    expect(w.sent.map((m) => m.type)).toEqual(['load']);
   });
 
   it('REQ-SIM-014: if snapshots for revisions 3 then 2 arrive, only 3 is delivered', () => {
@@ -69,7 +97,7 @@ describe('simulation host', () => {
     const host = createSimHost(() => w);
     const events = vi.fn();
     host.onEvent(events);
-    w.reply({ v: 3, type: 'error', message: 'nope', revision: 1 });
+    w.reply({ v: 4, type: 'error', message: 'nope', revision: 1 });
     expect(events).toHaveBeenCalledWith({ type: 'error', message: 'nope', revision: 1 });
   });
 
@@ -123,7 +151,7 @@ describe('simulation host, protocol v2', () => {
 
 describe('simulation host, protocol v3', () => {
   const failure = (revision: number, partId: string, wouldHave = false): FromWorker => ({
-    v: 3,
+    v: 4,
     type: 'snapshot',
     snapshot: {
       revision,
@@ -195,5 +223,81 @@ describe('simulation host, protocol v3', () => {
       ['setDamage', 2],
       ['replaceMeterFuse', 3],
     ]);
+  });
+
+  it('REQ-SIM-015, REQ-INS-019…021: pause, speed and scope are replayed after a crash; Step is not', () => {
+    const workers: ReturnType<typeof fakeWorker>[] = [];
+    const host = createSimHost(() => {
+      const w = fakeWorker();
+      workers.push(w);
+      return w;
+    });
+    const scope = {
+      channels: [
+        { probe: 'a10', on: true },
+        { probe: null, on: false },
+      ] as const,
+      ground: null,
+      timePerDiv: 0.01,
+      trigger: { mode: 'off', source: 0, edge: 'rise', level: 1 } as const,
+      armed: 0,
+    };
+    host.load(r9);
+    host.setPaused(true);
+    host.setSpeed(0.1);
+    host.setScope(scope);
+    host.step(0.01);
+    workers[0]?.crash();
+    const replayed = workers[1]?.sent ?? [];
+    expect(replayed.map((m) => m.type)).toEqual(['setPaused', 'setSpeed', 'setScope', 'load']);
+    expect(replayed[0]).toMatchObject({ on: true });
+    expect(replayed[1]).toMatchObject({ speed: 0.1 });
+    expect(replayed[2]).toMatchObject({ scope });
+  });
+
+  it('REQ-SIM-014, REQ-INS-022: the in-process worker hands scope buffers over as the real one does', async () => {
+    // Strip 40 is about 9 V with the switch at a, 0 V at b.
+    const toggler = circuit()
+      .part('B1', 'battery-9v', { '+': 'top+:1', '-': 'top-:1' })
+      .part('SW1', 'slide-switch-spdt', { a: 'a40', common: 'a41', b: 'a42' })
+      .wire('top+:35', 'b41')
+      .part('R1', 'resistor-1000', { '1': 'b40', '2': 'top-:40' })
+      .build();
+    const engine = createEngine(testCatalog);
+    const made: ScopeFrame[] = [];
+    const spy = Object.create(engine) as Engine;
+    spy.advance = (dt) => {
+      const s = engine.advance(dt);
+      if (s.scope) made.push(s.scope);
+      return s;
+    };
+    const host = createSimHost(() => createInlineWorker(spy));
+    const got: SimSnapshot[] = [];
+    host.onSnapshot((s) => got.push(s));
+    host.load(toggler);
+    host.setInput('SW1', 'position', 'b');
+    host.setPowered(true);
+    host.setScope({
+      channels: [
+        { probe: 'c40', on: true },
+        { probe: null, on: false },
+      ],
+      ground: null,
+      timePerDiv: 0.01,
+      trigger: { mode: 'single', source: 0, edge: 'rise', level: 1 },
+      armed: 0,
+    });
+    host.step(0.1);
+    host.setInput('SW1', 'position', 'a');
+    // Held from the first of these; each reply carries the held screen again.
+    for (let k = 0; k < 3; k++) host.step(0.1);
+    await flush();
+    expect(made).toHaveLength(4);
+    // Transferred, as sim.worker.ts posts them: the worker's side is left empty.
+    expect(made.every((f) => f.channels[0]?.min.buffer.byteLength === 0)).toBe(true);
+    const f = got.at(-1)?.scope;
+    expect(f?.trigger).toBe('held');
+    expect(f?.channels[0]?.min).toHaveLength(500);
+    expect(f?.channels[0]?.readouts.max).toBeGreaterThan(8.5);
   });
 });

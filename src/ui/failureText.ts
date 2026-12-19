@@ -60,11 +60,13 @@ export function failureText(input: CardInput): CardText {
   const named = partName(label, name);
   const subject = meter ? "The meter's fuse" : named;
   const verb =
-    e.kind === 'blown'
-      ? ['blew', 'blown']
-      : e.kind === 'overheated'
-        ? ['overheated', 'overheated']
-        : ['burned out', 'burned out'];
+    e.kind === 'vented'
+      ? ['burst', 'burst']
+      : e.kind === 'blown'
+        ? ['blew', 'blown']
+        : e.kind === 'overheated'
+          ? ['overheated', 'overheated']
+          : ['burned out', 'burned out'];
   const headline = e.wouldHave
     ? `${subject} would have ${verb[1]}. Permanent damage is off, so it keeps working.`
     : `${subject} ${verb[0]}.`;
@@ -72,9 +74,11 @@ export function failureText(input: CardInput): CardText {
   const ratio = e.rating > 0 ? e.peak / e.rating : 0;
   const where = meter ? 'the meter' : named;
   const numbers =
-    e.quantity === 'power'
-      ? `It turned about ${W(e.peak)} into heat — ${times(ratio)} times its ${W(e.rating)} rating — for ${S(e.overloadSeconds)}.`
-      : `About ${A(e.peak)} flowed through ${where} — ${times(ratio)} times its ${A(e.rating)} ${meter ? 'fuse rating' : 'limit'} — for ${S(e.overloadSeconds)}.`;
+    e.quantity === 'voltage'
+      ? `It had about ${V(e.peak)} across it${e.cause === 'reverse-polarity' ? ' the wrong way round' : ''} — ${times(ratio)} times its ${V(e.rating)} ${e.cause === 'reverse-polarity' ? 'reverse limit' : 'rating'} — for ${S(e.overloadSeconds)}.`
+      : e.quantity === 'power'
+        ? `It turned about ${W(e.peak)} into heat — ${times(ratio)} times its ${W(e.rating)} rating — for ${S(e.overloadSeconds)}.`
+        : `About ${A(e.peak)} flowed through ${where} — ${times(ratio)} times its ${A(e.rating)} ${meter ? 'fuse rating' : 'limit'} — for ${S(e.overloadSeconds)}.`;
 
   return { headline, numbers, ...causeAndFix(input) };
 }
@@ -88,6 +92,18 @@ function causeAndFix(input: CardInput): { cause: string; fix: string } {
       cause:
         'In amps mode the meter is almost a wire (0.1 Ω), so putting its probes across a voltage makes a short.',
       fix: 'Replace the fuse from the meter panel. To measure current, put the meter in series: break the circuit and bridge the gap with the probes.',
+    };
+
+  if (e.cause === 'reverse-polarity')
+    return {
+      cause: `${input.label || 'It'} was in backwards: its − leg was ${e.peak.toFixed(1)} V above its + leg. Electrolytics only take a voltage one way round.`,
+      fix: 'Turn it so the striped leg goes to −.',
+    };
+
+  if (e.cause === 'overvoltage')
+    return {
+      cause: `It had about ${V(e.peak)} across it, more than the ${V(e.rating)} printed on it.`,
+      fix: `Use a can rated above ${V(e.peak)}, or lower the supply.`,
     };
 
   if (e.kind === 'blown')

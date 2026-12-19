@@ -1,4 +1,5 @@
 /** App shell and layout (Phase 1 design §8, Phase 3 design §10; REQ-MOB-001, 008, 009). */
+import { batch } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BoardSvg } from '../render/BoardSvg.tsx';
 import type { AppStore } from '../store/appStore.ts';
@@ -14,6 +15,8 @@ import {
   PhoneToolbar,
   RepairAllButton,
   RunControls,
+  RunPill,
+  ScopeButton,
   SelectButton,
   Toast,
   WireButton,
@@ -25,6 +28,9 @@ import { inspectorSide, type Box } from './inspectorSide.ts';
 import { groupBoardBox, screenBox } from './selectionToolbar.ts';
 import { bodyRectsOf } from '../render/layout.ts';
 import { Multimeter } from './Multimeter.tsx';
+import { Oscilloscope } from './Oscilloscope.tsx';
+import { PinnedCardsView, PinStrip } from './PinnedCards.tsx';
+import { fitPinned } from './pinFit.ts';
 import { placingText } from './placingText.ts';
 import { PartsBin } from './PartsBin.tsx';
 import { FailureCard } from './FailureCard.tsx';
@@ -38,13 +44,51 @@ import { LessonList } from './lesson/LessonList.tsx';
 import { LessonPanel } from './lesson/LessonPanel.tsx';
 import { LessonStrip } from './lesson/LessonStrip.tsx';
 import { MistakeCard } from './lesson/MistakeCard.tsx';
-import { Panel } from './kit/kit.tsx';
+import { Panel, Segmented } from './kit/kit.tsx';
+import { HEADER_FULL_MIN, headerExtras, instrumentsCard } from './runStatus.ts';
 
 const PHONE_MAX = 599;
+/** The inspector stack never shrinks below this to clear a card under it (px). */
+const STACK_MIN = 120;
+
+interface ReadoutPlace {
+  left: number;
+  bottom: number;
+  maxWidth: number;
+}
+
+/**
+ * The phone's Instruments sheet: Meter / Scope. Both stay mounted and live (the meter keeps its
+ * beep); the segment only chooses which one shows (Phase 7a design §8 Q2).
+ */
+function InstrumentsSheet(props: { store: AppStore }) {
+  const { store } = props;
+  const tab = store.instrumentTab.value;
+  const scopeOpen = store.scope.state.value.open;
+  return (
+    <div class="instruments">
+      <Segmented
+        label="Instrument"
+        options={[
+          { value: 'meter', label: 'Meter' },
+          { value: 'scope', label: 'Scope' },
+        ]}
+        value={tab}
+        onChange={(t) => store.showInstrument(t)}
+      />
+      <div hidden={tab !== 'meter'}>
+        <Multimeter store={store} bare />
+      </div>
+      {(scopeOpen || tab === 'scope') && (
+        <div hidden={tab !== 'scope'}>
+          <Oscilloscope store={store} bare />
+        </div>
+      )}
+    </div>
+  );
+}
 /** The parts panel starts open from this shell width (design §10: collapsible). */
 const BIN_OPEN_MIN = 1024;
-/** Below this shell width the Sandbox's Damage, Repair all and Paste leave the header. */
-const FULL_HEADER_MIN = 1100;
 
 /** The lesson list, or the workbench for a lesson or free build (REQ-LES-009). */
 export function App(props: { store: AppStore }) {
@@ -113,7 +157,10 @@ function Workbench(props: { store: AppStore }) {
   // A group shows in the inspector too (REQ-INS-012); `sel` is null then.
   const group = store.editor.group.value;
   const inspecting = sel !== null || group !== null;
-  const inspectorRef = useRef<HTMLElement>(null);
+  // Wide: pinned cards stack under the inspector, on its side (REQ-INS-024).
+  const pinCount = store.pins.ids.value.length;
+  const stacked = !phone && (inspecting || pinCount > 0);
+  const stackRef = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState<'left' | 'right'>('right');
   const [leftX, setLeftX] = useState(12);
   const [rightX, setRightX] = useState(12);
@@ -123,6 +170,27 @@ function Workbench(props: { store: AppStore }) {
   // Opening a lesson or free build resets the bin to its default for the window (REQ-INT-001).
   const lessonId = lesson?.id ?? null;
   useLayoutEffect(() => setBinPref(null), [lessonId]);
+  // Below 700 px a wide Sandbox shows its instruments in one card (Phase 7a design §2.1). It
+  // opens when that layout starts with an instrument in use and when one is turned on there,
+  // showing that one, so a live display never hides.
+  const card = instrumentsCard(shellWidth, phone, !!lesson);
+  // Which instrument cards float on the board, so the view slides clear of them (design §2).
+  useLayoutEffect(() => void (store.instrumentsCardLayout.value = card), [card]);
+  const meterLive = store.editor.meter.value.mode !== 'off';
+  const scopeLive = store.scope.state.value.open;
+  const live = useRef({ card: false, meter: false, scope: false });
+  useLayoutEffect(() => {
+    const was = live.current;
+    live.current = { card, meter: meterLive, scope: scopeLive };
+    if (!card) return;
+    const scopeOn = scopeLive && (!was.card || !was.scope);
+    const meterOn = meterLive && (!was.card || !was.meter);
+    if (!scopeOn && !meterOn) return;
+    batch(() => {
+      store.instrumentsCard.value = true;
+      store.instrumentTab.value = scopeOn ? 'scope' : 'meter';
+    });
+  }, [card, meterLive, scopeLive]);
   // Re-check on view and document changes too (reading the signals subscribes).
   const view = store.viewport.value;
   const editedDoc = store.editor.doc.value;
@@ -155,25 +223,71 @@ function Workbench(props: { store: AppStore }) {
       rings.some((r) => r.left < x0 + w && r.right > x0 && r.top < top + h && r.bottom > top);
     setMeterTop(covers(bottomTop) && !covers(topTop));
   }, [marks, view, store.editor.meter.value.mode, phone]);
+  // The scope card holds the bottom-left, never over the meter: where the two don't fit side
+  // by side it sits above the meter. The hole readout moves beside or above it (guidelines:
+  // Scope card, Status pill).
+  const scopeOpen = store.scope.state.value.open;
+  const scopeRef = useRef<HTMLDivElement>(null);
+  const [scopeAt, setScopeAt] = useState({ bottom: 12, maxHeight: 600 });
+  const [readoutAt, setReadoutAt] = useState<ReadoutPlace | null>(null);
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    const scopeCard = scopeRef.current;
+    if (phone || !scopeOpen || !area || !scopeCard) return setReadoutAt(null);
+    const place = () => {
+      const a = area.getBoundingClientRect();
+      const gap = 12;
+      const w = scopeCard.offsetWidth;
+      const meter = meterRef.current?.getBoundingClientRect();
+      const meterLow = meter && meter.bottom > a.top + a.height / 2;
+      let bottom = gap;
+      if (meter && meterLow && a.left + gap + w + gap > meter.left)
+        bottom = a.bottom - meter.top + gap;
+      // Clear of the zoom buttons and the status corner at the top.
+      const maxHeight = Math.max(0, a.height - bottom - (gap + 44 + gap));
+      setScopeAt((o) =>
+        o.bottom === bottom && o.maxHeight === maxHeight ? o : { bottom, maxHeight },
+      );
+      const h = Math.min(scopeCard.offsetHeight, maxHeight);
+      const besideRight =
+        meter && meterLow && bottom === gap ? meter.left - a.left - gap : a.width - gap;
+      const left = gap + w + gap;
+      const next: ReadoutPlace =
+        besideRight - left >= 200
+          ? { left, bottom: gap, maxWidth: besideRight - left }
+          : { left: gap, bottom: bottom + h + gap, maxWidth: a.width - 2 * gap };
+      setReadoutAt((o) =>
+        o && o.left === next.left && o.bottom === next.bottom && o.maxWidth === next.maxWidth
+          ? o
+          : next,
+      );
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(area);
+    ro.observe(scopeCard);
+    if (meterRef.current) ro.observe(meterRef.current);
+    return () => ro.disconnect();
+  }, [phone, card, scopeOpen, store.editor.meter.value.mode !== 'off', meterTop]);
   // Dragging draws a preview in place of the item, so measure once the drag ends.
   const dragging = store.editor.drag.value !== null;
   useLayoutEffect(() => {
-    const aside = inspectorRef.current;
+    const stack = stackRef.current;
     const area = areaRef.current;
-    const shell = aside?.offsetParent;
-    if (!inspecting || dragging || !aside || !area || !(shell instanceof HTMLElement)) return;
+    const shell = stack?.offsetParent;
+    if (!stacked || dragging || !stack || !area || !(shell instanceof HTMLElement)) return;
     const sh = shell.getBoundingClientRect();
     const a = area.getBoundingClientRect();
-    const w = aside.offsetWidth;
-    const top = sh.top + aside.offsetTop;
-    const bottom = top + aside.offsetHeight;
+    const w = stack.offsetWidth;
+    const top = sh.top + stack.offsetTop;
+    const bottom = top + stack.offsetHeight;
     // The board area's right edge: a docked lesson panel sits beyond it.
     const right = { left: a.right - 12 - w, right: a.right - 12, top, bottom };
     const left = { left: a.left + 12, right: a.left + 12 + w, top, bottom };
     setLeftX(a.left - sh.left + 12);
     setRightX(sh.right - a.right + 12);
     setSide(inspectorSide(selectionBox(a), right, left));
-  }, [sel, group, view, editedDoc, dragging, phone, lesson]);
+  }, [sel, group, view, editedDoc, dragging, phone, lesson, stacked, pinCount]);
   /** The selection on screen: the one item as drawn, or the group's box (Phase 6b §5.7). */
   function selectionBox(a: DOMRect): Box | null {
     if (sel) {
@@ -193,11 +307,85 @@ function Workbench(props: { store: AppStore }) {
     };
   }
   const meterOn = store.editor.meter.value.mode !== 'off';
+  // The Meter card's height, so the board slides clear of it as drawn (Phase 7a design §2).
+  useLayoutEffect(() => {
+    const el = meterRef.current;
+    if (phone || card || !meterOn || !el) return;
+    const ro = new ResizeObserver(() => (store.meterCardHeight.value = el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [phone, card, meterOn]);
   const touch = phone || store.detectedInput.value === 'touch';
   const placing = store.editor.tool.value;
   const placingEntry = placing.kind === 'placing' ? store.catalog.variant(placing.defId) : null;
   const placingDef = placingEntry?.ok ? placingEntry.value.def : null;
   const binOpen = binPref ?? shellWidth >= BIN_OPEN_MIN;
+  // A Settings or Help panel takes the right edge; the inspector moves aside (guidelines §4).
+  const shownSide = store.panel.value ? 'left' : side;
+  // The inspector stack ends above a card at the bottom of its side (the meter, Instruments or
+  // scope card), so floating panels never overlap (guidelines §4); the inspector scrolls. Without
+  // one it ends a gap above the board area's bottom. Always in px, so the pinned cards' fit can
+  // read it (`pinFit.ts`).
+  const [stackMax, setStackMax] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const stack = stackRef.current;
+    const area = areaRef.current;
+    if (!stacked || !stack || !area) return setStackMax(null);
+    const place = () => {
+      const s = stack.getBoundingClientRect();
+      let limit = area.getBoundingClientRect().bottom - 12;
+      for (const el of [meterRef.current, scopeRef.current]) {
+        if (!el?.isConnected || el.classList.contains('meter-float--top')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.left < s.right && s.left < r.right) limit = Math.min(limit, r.top - 12);
+      }
+      const next = Math.max(STACK_MIN, Math.floor(limit - s.top));
+      setStackMax((o) => (o === next ? o : next));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(area);
+    if (meterRef.current) ro.observe(meterRef.current);
+    if (scopeRef.current) ro.observe(scopeRef.current);
+    return () => ro.disconnect();
+  }, [
+    stacked,
+    shownSide,
+    leftX,
+    rightX,
+    meterOn,
+    scopeOpen,
+    card,
+    store.instrumentsCard.value,
+    meterTop,
+    scopeAt.bottom,
+    sel,
+    group,
+  ]);
+  // Wide: the inspector card gets its full height first; the pinned cards show in full below it
+  // when they fit the rest of the column, else all as rows (guidelines: Pinned card; design §5.9).
+  // Before paint, and again when the inspector's content, the board area, the meter card or a
+  // pinned card changes size.
+  const pinIds = store.pins.ids.value;
+  const running = store.sim.running.value;
+  const damage = store.sim.damage.value;
+  useLayoutEffect(() => {
+    const stack = stackRef.current;
+    if (!stacked || !stack || pinIds.length === 0) return;
+    const fit = () => void fitPinned(stack);
+    fit();
+    const ro = new ResizeObserver(fit);
+    const inspector = stack.querySelector(':scope > .side--inspector');
+    for (const el of [
+      areaRef.current,
+      meterRef.current,
+      ...(inspector ? [...inspector.children] : []),
+      ...stack.querySelectorAll(':scope > .pinned-cards > .pinned'),
+    ])
+      if (el) ro.observe(el);
+    void document.fonts?.ready.then(() => stack.isConnected && fit());
+    return () => ro.disconnect();
+  }, [stacked, stackMax, pinIds, sel, group, running, damage, shownSide]);
   // Steps lessons: whether the parts bin shows, and on phones the lesson sheet opens for a
   // step that needs Next or shows a figure (design §10.6).
   const binShowing = phone ? store.editor.sheet.value === 'bin' : binOpen;
@@ -209,8 +397,8 @@ function Workbench(props: { store: AppStore }) {
     if (!phone || introOpen || !g || !(g.check.kind === 'info' || g.figure)) return;
     store.editor.openSheet('lesson');
   }, [stepId, phone, introOpen]);
-  // A Settings or Help panel takes the right edge; the inspector moves aside (guidelines §4).
-  const shownSide = store.panel.value ? 'left' : side;
+  // Damage, Repair all and Paste leave the header as it narrows (guidelines §4).
+  const extras = headerExtras(shellWidth, !!lesson);
 
   return (
     <div
@@ -234,7 +422,7 @@ function Workbench(props: { store: AppStore }) {
             {lesson.title}
           </h1>
         ) : (
-          <CircuitMenu store={store} simulation={phone || shellWidth < FULL_HEADER_MIN} />
+          <CircuitMenu store={store} simulation={phone || shellWidth < HEADER_FULL_MIN} />
         )}
         <div class="bar__tools wide-only" role="toolbar" aria-label="Building tools">
           <div class="bar__group" role="group" aria-label="Build">
@@ -251,16 +439,17 @@ function Workbench(props: { store: AppStore }) {
             </button>
             <WireButton store={store} />
             <SelectButton store={store} />
-            <MeterButton store={store} />
+            <MeterButton store={store} card={card} />
+            {extras.scope && <ScopeButton store={store} />}
           </div>
           <div class="bar__group" role="group" aria-label="Run">
-            <RunControls store={store} />
-            {!lesson && shellWidth >= FULL_HEADER_MIN && <DamageButton store={store} />}
-            {(lesson || shellWidth >= FULL_HEADER_MIN) && <RepairAllButton store={store} />}
+            <RunControls store={store} width={shellWidth} lesson={!!lesson} />
+            {extras.damage && <DamageButton store={store} />}
+            {extras.repairAll && <RepairAllButton store={store} />}
           </div>
           <div class="bar__group" role="group" aria-label="Edit">
             <HistoryButtons store={store} />
-            {shellWidth >= FULL_HEADER_MIN && <PasteButton store={store} />}
+            {extras.paste && <PasteButton store={store} />}
           </div>
         </div>
         <div class="bar__actions">
@@ -301,12 +490,7 @@ function Workbench(props: { store: AppStore }) {
           <BoardSvg store={store} />
           {/* The board's top-left corner: the running pill, then the mode banner, stacked. */}
           <div class="board-corner">
-            {store.sim.running.value && (
-              <div class="run-pill" role="status" data-testid="running">
-                <span class="run-pill__dot" aria-hidden="true" />
-                Running
-              </div>
-            )}
+            <RunPill store={store} />
             {placing.kind !== 'select' && (
               <div class="mode-banner" role="status" data-testid="mode-banner">
                 {placing.kind === 'placing'
@@ -354,13 +538,34 @@ function Workbench(props: { store: AppStore }) {
               </div>
             )}
           </div>
-          <HoleReadout store={store} />
+          <HoleReadout store={store} at={readoutAt} />
           <div class="zoom-float">
             <ZoomControls store={store} />
           </div>
-          {!phone && meterOn && (
+          {!phone && !card && meterOn && (
             <div ref={meterRef} class={`meter-float${meterTop ? ' meter-float--top' : ''}`}>
               <Multimeter store={store} />
+            </div>
+          )}
+          {card && store.instrumentsCard.value && (
+            <div ref={meterRef} class="meter-float instruments-float">
+              <Panel
+                title="Instruments"
+                testId="instruments-card"
+                onClose={() => (store.instrumentsCard.value = false)}
+              >
+                <InstrumentsSheet store={store} />
+              </Panel>
+            </div>
+          )}
+          {!phone && !card && scopeOpen && (
+            <div
+              ref={scopeRef}
+              class="scope-float"
+              data-testid="scope-float"
+              style={{ bottom: `${scopeAt.bottom}px`, maxHeight: `${scopeAt.maxHeight}px` }}
+            >
+              <Oscilloscope store={store} />
             </div>
           )}
           <SelectionToolbar store={store} touch={touch} />
@@ -379,14 +584,23 @@ function Workbench(props: { store: AppStore }) {
             <BottomSheet store={store} name="inspector" title="Inspector">
               <Inspector store={store} />
             </BottomSheet>
-            <BottomSheet store={store} name="meter" title="Multimeter" fit>
-              <Multimeter store={store} bare />
+            {/* Sized to the meter; the taller scope takes the half and full snaps, its half showing the
+                whole screen (guidelines: Sheet, Scope card). */}
+            <BottomSheet
+              store={store}
+              name="meter"
+              title={lesson ? 'Multimeter' : 'Instruments'}
+              fit={!!lesson || store.instrumentTab.value === 'meter'}
+              keep={lesson ? undefined : '[data-testid="scope-screen"]'}
+            >
+              {lesson ? <Multimeter store={store} bare /> : <InstrumentsSheet store={store} />}
             </BottomSheet>
             {lesson && (
               <BottomSheet store={store} name="lesson" title="Lesson">
                 <LessonPanel store={store} phone />
               </BottomSheet>
             )}
+            <PinStrip store={store} />
           </>
         )}
       </main>
@@ -397,18 +611,29 @@ function Workbench(props: { store: AppStore }) {
           </Panel>
         </aside>
       )}
-      {inspecting && !phone && (
-        <aside
-          ref={inspectorRef}
-          class={`side side--inspector${sel ? '' : ' side--group'}`}
-          aria-label="Inspector"
+      {stacked && (
+        <div
+          ref={stackRef}
+          class="side-stack"
           data-side={shownSide}
-          style={
-            shownSide === 'left' ? { left: `${leftX}px`, right: 'auto' } : { right: `${rightX}px` }
-          }
+          style={{
+            ...(shownSide === 'left'
+              ? { left: `${leftX}px`, right: 'auto' }
+              : { right: `${rightX}px` }),
+            ...(stackMax !== null ? { maxHeight: `${stackMax}px` } : {}),
+          }}
         >
-          <Inspector store={store} onClose={() => store.editor.select(null)} />
-        </aside>
+          {inspecting && (
+            <aside
+              class={`side side--inspector${sel ? '' : ' side--group'}`}
+              aria-label="Inspector"
+              data-side={shownSide}
+            >
+              <Inspector store={store} onClose={() => store.editor.select(null)} />
+            </aside>
+          )}
+          <PinnedCardsView store={store} />
+        </div>
       )}
       <PhoneToolbar store={store} />
       <LessonIntro store={store} phone={phone} />

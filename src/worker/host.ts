@@ -6,10 +6,11 @@
 import type { CircuitDocument, InputValue, PartId } from '../circuit/document.ts';
 import type { Engine } from '../sim/engine.ts';
 import type { MeterConfig } from '../sim/instruments/meter.ts';
+import type { ScopeConfig } from '../sim/instruments/scope.ts';
 import type { Damage, FailureEvent, SimSnapshot } from '../sim/snapshot.ts';
 import { createClock, type Timers } from './clock.ts';
 import { createHandler } from './handler.ts';
-import type { FromWorker, ToWorker, WorkerLike } from './protocol.ts';
+import { transferables, type FromWorker, type ToWorker, type WorkerLike } from './protocol.ts';
 
 export type HostEvent =
   { type: 'worker-restarted' } | { type: 'error'; message: string; revision?: number };
@@ -26,6 +27,14 @@ export interface SimHost {
   /** Replaces the damage map (a different document). */
   setDamage(damage: Record<PartId, Damage>): number;
   replaceMeterFuse(): number;
+  /** Freezes sim time with power on (REQ-INS-019). */
+  setPaused(on: boolean): number;
+  /** Advances sim time once by 1, 10 or 100 ms (REQ-INS-019). */
+  step(seconds: number): number;
+  /** Sim speed, 0.01× to 10× (REQ-INS-020). */
+  setSpeed(speed: number): number;
+  /** Oscilloscope probes, timebase and trigger; null: off (REQ-INS-021). */
+  setScope(scope: ScopeConfig | null): number;
   /** Failure events from every snapshot, including superseded ones (REQ-FAIL-014). */
   onFailures(cb: (events: FailureEvent[]) => void): () => void;
   onSnapshot(cb: (s: SimSnapshot) => void): () => void;
@@ -40,6 +49,9 @@ export function createSimHost(spawn: () => WorkerLike): SimHost {
   const inputs = new Map<PartId, Map<string, InputValue>>();
   let powered: boolean | null = null;
   let meter: MeterConfig | null | undefined;
+  let paused: boolean | null = null;
+  let speed: number | null = null;
+  let scope: ScopeConfig | null | undefined;
   const snapshotListeners = new Set<(s: SimSnapshot) => void>();
   const eventListeners = new Set<(e: HostEvent) => void>();
   const failureListeners = new Set<(events: FailureEvent[]) => void>();
@@ -75,17 +87,20 @@ export function createSimHost(spawn: () => WorkerLike): SimHost {
 
   /** Re-sends the whole state to a fresh worker; only the last message carries the latest revision. */
   const replay = () => {
-    if (powered !== null) send({ v: 3, type: 'setPowered', revision: ++revision, on: powered });
-    if (meter !== undefined) send({ v: 3, type: 'setMeter', revision: ++revision, meter });
+    if (powered !== null) send({ v: 4, type: 'setPowered', revision: ++revision, on: powered });
+    if (meter !== undefined) send({ v: 4, type: 'setMeter', revision: ++revision, meter });
+    if (paused !== null) send({ v: 4, type: 'setPaused', revision: ++revision, on: paused });
+    if (speed !== null) send({ v: 4, type: 'setSpeed', revision: ++revision, speed });
+    if (scope !== undefined) send({ v: 4, type: 'setScope', revision: ++revision, scope });
     if (damageEnabled !== null)
-      send({ v: 3, type: 'setDamageEnabled', revision: ++revision, on: damageEnabled });
+      send({ v: 4, type: 'setDamageEnabled', revision: ++revision, on: damageEnabled });
     if (Object.keys(damage).length > 0)
-      send({ v: 3, type: 'setDamage', revision: ++revision, damage });
+      send({ v: 4, type: 'setDamage', revision: ++revision, damage });
     if (!doc) return;
-    send({ v: 3, type: 'load', revision: ++revision, doc });
+    send({ v: 4, type: 'load', revision: ++revision, doc });
     for (const [partId, keys] of inputs) {
       for (const [key, value] of keys) {
-        send({ v: 3, type: 'setInput', revision: ++revision, partId, key, value });
+        send({ v: 4, type: 'setInput', revision: ++revision, partId, key, value });
       }
     }
   };
@@ -110,44 +125,71 @@ export function createSimHost(spawn: () => WorkerLike): SimHost {
       return revision;
     },
     load(next) {
+      const before = doc;
       doc = next;
       for (const id of [...inputs.keys()]) if (!next.parts[id]) inputs.delete(id);
-      send({ v: 3, type: 'load', revision: ++revision, doc: next });
+      send({ v: 4, type: 'load', revision: ++revision, doc: next });
+      // Inputs set before their part reached the worker (a circuit being opened sets them in the
+      // same batch as its document) were refused there: send them now (REQ-INS-025).
+      for (const [partId, keys] of inputs) {
+        if (before?.parts[partId]) continue;
+        for (const [key, value] of keys)
+          send({ v: 4, type: 'setInput', revision: ++revision, partId, key, value });
+      }
       return revision;
     },
     setInput(partId, key, value) {
       const keys = inputs.get(partId) ?? new Map<string, InputValue>();
       keys.set(key, value);
       inputs.set(partId, keys);
-      send({ v: 3, type: 'setInput', revision: ++revision, partId, key, value });
+      send({ v: 4, type: 'setInput', revision: ++revision, partId, key, value });
       return revision;
     },
     setPowered(on) {
       powered = on;
-      send({ v: 3, type: 'setPowered', revision: ++revision, on });
+      send({ v: 4, type: 'setPowered', revision: ++revision, on });
       return revision;
     },
     setMeter(next) {
       meter = next;
-      send({ v: 3, type: 'setMeter', revision: ++revision, meter: next });
+      send({ v: 4, type: 'setMeter', revision: ++revision, meter: next });
       return revision;
     },
     reset() {
-      send({ v: 3, type: 'reset', revision: ++revision });
+      send({ v: 4, type: 'reset', revision: ++revision });
       return revision;
     },
     setDamageEnabled(on) {
       damageEnabled = on;
-      send({ v: 3, type: 'setDamageEnabled', revision: ++revision, on });
+      send({ v: 4, type: 'setDamageEnabled', revision: ++revision, on });
       return revision;
     },
     setDamage(next) {
       damage = { ...next };
-      send({ v: 3, type: 'setDamage', revision: ++revision, damage: next });
+      send({ v: 4, type: 'setDamage', revision: ++revision, damage: next });
       return revision;
     },
     replaceMeterFuse() {
-      send({ v: 3, type: 'replaceMeterFuse', revision: ++revision });
+      send({ v: 4, type: 'replaceMeterFuse', revision: ++revision });
+      return revision;
+    },
+    setPaused(on) {
+      paused = on;
+      send({ v: 4, type: 'setPaused', revision: ++revision, on });
+      return revision;
+    },
+    step(seconds) {
+      send({ v: 4, type: 'step', revision: ++revision, seconds });
+      return revision;
+    },
+    setSpeed(next) {
+      speed = next;
+      send({ v: 4, type: 'setSpeed', revision: ++revision, speed: next });
+      return revision;
+    },
+    setScope(next) {
+      scope = next;
+      send({ v: 4, type: 'setScope', revision: ++revision, scope: next });
       return revision;
     },
     onFailures(cb) {
@@ -171,13 +213,14 @@ export function createSimHost(spawn: () => WorkerLike): SimHost {
 
 /**
  * In-process stand-in for the worker (tests, and environments without workers). With
- * `timers` it also runs the sim clock, as the real worker does.
+ * `timers` it also runs the sim clock, as the real worker does. Replies are cloned with the
+ * scope's buffers transferred, as `sim.worker.ts` posts them (ADR-017).
  */
 export function createInlineWorker(engine: Engine, timers?: Timers): WorkerLike {
   let alive = true;
-  const clock = timers
-    ? createClock(engine, (m) => alive && w.onmessage?.(structuredClone(m)), timers)
-    : undefined;
+  const post = (m: FromWorker) =>
+    alive && w.onmessage?.(structuredClone(m, { transfer: transferables(m) }));
+  const clock = timers ? createClock(engine, post, timers) : undefined;
   const handle = createHandler(engine, clock);
   const w: WorkerLike = {
     onmessage: null,
@@ -185,7 +228,7 @@ export function createInlineWorker(engine: Engine, timers?: Timers): WorkerLike 
     postMessage(msg) {
       queueMicrotask(() => {
         if (!alive) return;
-        for (const reply of handle(structuredClone(msg))) w.onmessage?.(reply);
+        for (const reply of handle(structuredClone(msg))) post(reply);
       });
     },
     terminate() {

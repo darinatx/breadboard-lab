@@ -5,6 +5,7 @@ import type { CircuitDocument, InputValue, PlacedPart, Wire } from '../circuit/d
 import { kcl } from '../../tests/helpers/sim.ts';
 import { testCatalog } from '../../tests/helpers/testCatalog.ts';
 import { createEngine } from './engine.ts';
+import type { SimSnapshot } from './snapshot.ts';
 
 const SEED = 20261214;
 const RUNS = 1000;
@@ -33,10 +34,19 @@ const partArb = fc.record({
   kind: fc.integer({ min: 0, max: KINDS.length - 1 }),
   variant: fc.nat(),
   holes: fc.array(hole, { minLength: 4, maxLength: 4 }),
-  inputs: fc.array(fc.oneof(fc.boolean(), fc.constantFrom('a', 'b')), {
-    minLength: 2,
-    maxLength: 2,
-  }),
+  // Sliders get numbers, including ones far outside their range (REQ-SIM-024).
+  inputs: fc.array(
+    fc.oneof(
+      fc.boolean(),
+      fc.constantFrom('a', 'b'),
+      fc.double({ min: -1e6, max: 1e6, noNaN: true }),
+      fc.constantFrom(0, 1, 15, 100, -20),
+    ),
+    {
+      minLength: 2,
+      maxLength: 2,
+    },
+  ),
 });
 const docArb = fc.record({
   splitRails: fc.boolean(),
@@ -109,4 +119,63 @@ describe('fuzz', () => {
       `fuzz: seed ${SEED}, ${RUNS} runs, ${JSON.stringify(statuses)}, slowest solve ${slowest.toFixed(1)} ms`,
     );
   }, 120_000);
+
+  /** Every number in a snapshot, including the scope's columns and readouts. */
+  function allFinite(s: SimSnapshot): boolean {
+    if (!s.nodeVoltages.every(Number.isFinite)) return false;
+    for (const p of Object.values(s.parts)) {
+      if (!Number.isFinite(p.current) || !Number.isFinite(p.power)) return false;
+      if (!Object.values(p.pinVoltages).every(Number.isFinite)) return false;
+      if (!Object.values(p.pinCurrents).every(Number.isFinite)) return false;
+      for (const o of Object.values(p.outputs))
+        if (typeof o === 'number' && !Number.isFinite(o)) return false;
+    }
+    for (const ch of s.scope?.channels ?? []) {
+      if (!ch) continue;
+      for (let i = 0; i < ch.min.length; i++)
+        if (Number.isNaN(ch.min[i]) || Number.isNaN(ch.max[i])) return false;
+      for (const v of Object.values(ch.readouts))
+        if (typeof v === 'number' && !Number.isFinite(v)) return false;
+    }
+    return true;
+  }
+
+  it('REQ-SIM-024, REQ-SIM-009: 300 random circuits with capacitors, sensors, Zeners and supplies run 20 ms stepped, with the scope on, and never throw or show NaN', () => {
+    let stepped = 0;
+    fc.assert(
+      fc.property(docArb, fc.constantFrom(...POOL), (g, probe) => {
+        const { doc, inputs } = toDoc(g);
+        const engine = createEngine(testCatalog);
+        engine.load(doc, 1);
+        engine.setDamageEnabled(true);
+        for (const [id, key, value] of inputs) engine.setInput(id, key, value, 1);
+        engine.setScope({
+          channels: [
+            { probe, on: true },
+            { probe: 'a10', on: true },
+          ],
+          ground: 'top-:1',
+          timePerDiv: 0.001,
+          trigger: { mode: 'auto', source: 0, edge: 'rise', level: 1 },
+          armed: 0,
+        });
+        engine.setPowered(true, 1);
+        for (let k = 0; k < 4; k++) engine.run(0.005);
+        const s = engine.solve();
+        if ((s.step ?? 0) > 0) stepped++;
+        expect(allFinite(s)).toBe(true);
+        expect(s.simTime).toBeCloseTo(0.02, 9);
+        // A slider moved mid-run, then Stop: still finite.
+        const slider = inputs.find(([, , v]) => typeof v === 'number');
+        if (slider) engine.setInput(slider[0], slider[1], 50, 2);
+        engine.run(0.005);
+        engine.setPowered(false, 3);
+        expect(allFinite(engine.solve())).toBe(true);
+      }),
+      { seed: SEED + 1, numRuns: 300 },
+    );
+    // Make sure the stepped path is really exercised.
+    expect(stepped).toBeGreaterThan(30);
+    console.info(`transient fuzz: ${stepped} of 300 circuits took the stepped path`);
+  }, 300_000);
 });

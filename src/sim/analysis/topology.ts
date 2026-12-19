@@ -78,7 +78,19 @@ function findBridges(nodeCount: number, edges: Edge[]): Set<number> {
   return bridges;
 }
 
-export function analyzeTopology(net: Netlist, inputsOf: (partId: PartId) => InputMap): Topology {
+export interface TopologyOptions {
+  /**
+   * Reactive parts (capacitors) hold charge, so while the circuit is powered they can drive an
+   * island on their own (Phase 7a design §5.1; REQ-SIM-022). Off for unpowered solves.
+   */
+  reactiveSources?: boolean;
+}
+
+export function analyzeTopology(
+  net: Netlist,
+  inputsOf: (partId: PartId) => InputMap,
+  options: TopologyOptions = {},
+): Topology {
   const diagnostics: Diagnostic[] = [];
   const uf = new UnionFind();
   for (let i = 0; i < net.nodeCount; i++) uf.add();
@@ -91,7 +103,8 @@ export function analyzeTopology(net: Netlist, inputsOf: (partId: PartId) => Inpu
       const b = t[pb];
       if (a === undefined || b === undefined) continue;
       uf.union(a, b);
-      edges.push({ a, b, partId: d.partId, source: !!d.def.source });
+      // A capacitor is never tied: a dead-end one still holds a voltage across it.
+      edges.push({ a, b, partId: d.partId, source: !!d.def.source || !!d.device.reactive });
     }
     // Internal nodes belong to their device's island.
     for (let k = d.def.pins.length; k < t.length; k++) uf.union(t[k] as number, t[0] as number);
@@ -115,6 +128,12 @@ export function analyzeTopology(net: Netlist, inputsOf: (partId: PartId) => Inpu
     if (!refOfRoot.has(root)) refOfRoot.set(root, node);
     poweredRoots.add(root);
   }
+  if (options.reactiveSources)
+    for (const d of net.devices) {
+      if (!d.device.reactive) continue;
+      const node = d.terminals[0];
+      if (node !== undefined) poweredRoots.add(uf.find(node));
+    }
   const referenceOf = new Int32Array(net.nodeCount);
   const unknownOf = new Int32Array(net.nodeCount);
   let unknowns = 0;
