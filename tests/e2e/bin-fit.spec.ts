@@ -25,7 +25,30 @@ async function rows(bin: Locator) {
         at.push(margin());
       }
       e.dataset['fit'] = fit;
-      return { kind: e.dataset['kind'] ?? '', fit, margin: margin(), at };
+      // The two-line form: where the name and the value's text sit, and the name's size.
+      const name = e.querySelector<HTMLElement>('.bin__name')!;
+      const pick = e.querySelector<HTMLElement>('.bin__pick')!;
+      const text = e.querySelector<HTMLElement>('.value__text');
+      const fixed = e.querySelector<HTMLElement>('.value--fixed');
+      // A fixed value is a span with no text box of its own: its text starts inside its padding.
+      const valueLeft = text
+        ? text.getBoundingClientRect().left
+        : fixed
+          ? fixed.getBoundingClientRect().left +
+            fixed.clientLeft +
+            parseFloat(getComputedStyle(fixed).paddingLeft)
+          : null;
+      const value = text ?? fixed;
+      const nr = name.getBoundingClientRect();
+      const lines = {
+        nameLeft: nr.left,
+        nameSize: getComputedStyle(name).fontSize,
+        pickBottom: pick.getBoundingClientRect().bottom,
+        pickHeight: pick.getBoundingClientRect().height,
+        valueLeft,
+        valueTop: value?.getBoundingClientRect().top ?? null,
+      };
+      return { kind: e.dataset['kind'] ?? '', fit, margin: margin(), at, lines };
     });
   });
 }
@@ -67,8 +90,17 @@ for (const size of SIZES) {
       // Only rows that need it are tight: each smaller level is taken only when the one
       // before it would end less than the margin inside.
       for (const r of rs) {
-        expect(['0', '1', '2'], `${label}: ${r.kind}`).toContain(r.fit);
+        expect(['0', '1', '2', '3'], `${label}: ${r.kind}`).toContain(r.fit);
         for (const m of r.at.slice(0, -1)) expect(m, `${label}: ${r.kind}`).toBeLessThan(MARGIN);
+        // Two lines at full size: the value's text starts under the name, below the name's
+        // full-height pick (guidelines: Bin row).
+        if (r.fit === '3') {
+          const l = r.lines;
+          expect(l.nameSize, `${label}: ${r.kind}`).toBe('14px');
+          expect(l.valueTop!, `${label}: ${r.kind}`).toBeGreaterThanOrEqual(l.pickBottom - 0.5);
+          expect(Math.abs(l.valueLeft! - l.nameLeft), `${label}: ${r.kind}`).toBeLessThanOrEqual(1);
+          expect(l.pickHeight, `${label}: ${r.kind}`).toBeGreaterThanOrEqual(32);
+        }
       }
       const t = rs.filter((r) => r.fit !== '0');
       if (t.length > 0)

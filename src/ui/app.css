@@ -1092,6 +1092,22 @@ button {
   padding-left: var(--space-1);
   font-size: var(--text-xs);
 }
+/* Still over at the smallest step (a wide font such as DejaVu Sans): two lines at full size,
+   icon and name on the first, the value menu and count on the second, the value's text under
+   the name (guidelines: Bin row). */
+.bin__entry[data-fit='3'] {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-bottom: var(--space-1);
+}
+.bin__entry[data-fit='3'] .bin__pick {
+  flex: 1 0 100%;
+}
+.bin__entry[data-fit='3'] .bin__pick + * {
+  /* The pick's left padding equals the value's, so the value's text lands under the name when
+     it is moved by the icon and the icon-to-name gap, less the value's 1 px border. */
+  margin-left: calc(20px + var(--space-2) - 1px); /* ui-lint: allow — the bin icon's width */
+}
 .bin__popover {
   position: absolute;
   left: 4px;
@@ -1259,12 +1275,14 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  /* Label, name and actions sit --space-1 apart so a short name ("D1 Red LED") stays on the
+     label's line beside four icon actions in a wide font too (guidelines: Panel). */
+  gap: var(--space-1);
 }
 .inspector__title {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 .inspector__label {
@@ -1711,7 +1729,7 @@ button {
 }
 /* Narrow desktops: header tool buttons put the label under the icon, as on the phone toolbar,
    so "press Wire" in a lesson always names something on screen. */
-@container shell (max-width: 1979px) {
+@container shell (max-width: 2019px) {
   .bar .bar__tools .button {
     flex-direction: column;
     justify-content: center;
@@ -1775,6 +1793,22 @@ button {
   /* Room to spare: Linux fonts run a little wider than the Mac's. */
   .bar .bar__actions {
     gap: var(--space-1);
+  }
+}
+/* The tightest wide header (600–699 px, the fullest Sandbox): its side padding tightens too, so
+   it keeps room to spare in DejaVu Sans (guidelines §4). */
+@container shell (min-width: 600px) and (max-width: 699px) {
+  .bar {
+    padding-left: max(var(--space-1), env(safe-area-inset-left));
+    padding-right: max(var(--space-1), env(safe-area-inset-right));
+  }
+  /* The labels still clear the border: the buttons keep their 44 px minimum width. */
+  .bar .bar__tools .button {
+    padding: 0;
+  }
+  /* The circuit's name is down to its chevron here. */
+  .circuit-menu__button {
+    padding-right: var(--space-2);
   }
 }
 .meter__hint {

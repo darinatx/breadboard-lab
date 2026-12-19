@@ -46,7 +46,8 @@ export interface TimeMenuHolds {
 /**
  * The header fits at every width in its fullest state: a damaged part, paused, 0.01× (Phase 7a
  * design §2.1, §8 Q3). The breakpoints below were measured that way, in the Sandbox and in a
- * lesson with every tool, and leave at least 40 px for wider fonts.
+ * lesson with every tool, and leave at least 8 px inside the header's padding in DejaVu Sans,
+ * the widest common system font and CI's (guidelines §4; 15.75 px at 1310, the least).
  */
 /** From here the Sandbox header shows Damage, Repair all and Paste. */
 export const HEADER_FULL_MIN = 1310;
