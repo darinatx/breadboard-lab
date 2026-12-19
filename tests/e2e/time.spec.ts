@@ -16,7 +16,7 @@ import {
   closeTimeMenu,
   current,
   output,
-  pausedSimTime,
+  settledSimTime,
   runControl,
   simTime,
   timeMenu,
@@ -65,7 +65,7 @@ test('REQ-INS-019, REQ-INS-020, REQ-SIM-021, REQ-SIM-022, REQ-SIM-023: Pause kee
   await runControl(page, 'pause');
   await expect(visibleButton(page, 'pause')).toHaveText('Resume');
   await expect(pill(page)).toHaveText(/^Paused at \d+\.\d{3} s$/);
-  const t1 = await pausedSimTime(page);
+  const t1 = await settledSimTime(page);
   await expect(pill(page)).toHaveText(`Paused at ${t1.toFixed(3)} s`);
   const v1 = await output(page, 'C1', 'voltage');
   expect(Math.abs(v1 / charge(t1) - 1)).toBeLessThan(0.05);
@@ -159,7 +159,7 @@ test('REQ-INS-019: Space runs, pauses and resumes; "." steps while paused; Stop 
   await page.keyboard.press(' ');
   await expect(pill(page)).toHaveText(/^Paused at /);
   await expect(page.getByTestId('pause')).toHaveText('Resume');
-  const t1 = await pausedSimTime(page);
+  const t1 = await settledSimTime(page);
   await page.keyboard.press('.');
   await expect.poll(() => simTime(page)).toBeGreaterThan(t1);
   expect((await simTime(page)) - t1).toBeCloseTo(0.01, 9);
@@ -204,7 +204,7 @@ test('REQ-INS-019, REQ-INS-020: on phones Pause, Step with its size, and Reset a
   await press(page, menu.getByTestId('pause'));
   await expect(menu).toBeVisible();
   await expect(menu.getByTestId('pause')).toHaveText('Resume');
-  const t1 = await pausedSimTime(page);
+  const t1 = await settledSimTime(page);
   await press(page, menu.getByTestId('step'));
   await expect(menu).toBeVisible();
   await expect.poll(() => simTime(page)).toBeGreaterThan(t1);
@@ -299,7 +299,7 @@ test('REQ-SIM-022: Stop keeps the charge, the capacitor card shows its voltage a
   await waitSimTime(page, 0, 0.5);
   await setRunning(page, false);
   await expect(pill(page)).toHaveCount(0);
-  const tStop = await simTime(page);
+  const tStop = await settledSimTime(page);
   const vStop = await output(page, 'C1', 'voltage');
   expect(vStop).toBeGreaterThan(3);
 

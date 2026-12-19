@@ -228,8 +228,23 @@ export async function buildR1(page: Page) {
 }
 
 /** Selects a wire by tapping/clicking the middle of its line. */
+/**
+ * Selects a wire by a tap on its middle. A tap goes to fixed screen coordinates, so it waits for
+ * the wire to hold still first (the board can still be sliding after a card, sheet or lesson strip
+ * changes), and taps again if the wire does not show as selected.
+ */
 export async function selectWire(page: Page, id: string) {
-  await tapAt(page, await center(page.locator(`[data-wire-id="${id}"] .wire__line`)));
+  const wire = page.locator(`[data-wire-id="${id}"]`);
+  const line = wire.locator('.wire__line');
+  await expect(async () => {
+    if (await wire.evaluate((g) => g.classList.contains('wire--selected'))) return;
+    const a = await center(line);
+    await page.waitForTimeout(100);
+    const b = await center(line);
+    expect(Math.hypot(b.x - a.x, b.y - a.y), 'the wire is still moving').toBeLessThan(0.5);
+    await tapAt(page, b);
+    await expect(wire).toHaveClass(/\bwire--selected\b/, { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Visible copy of a button that exists in both the header and the phone toolbar. */
