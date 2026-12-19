@@ -84,11 +84,12 @@ export function scopeFrame(page: Page) {
 }
 
 /**
- * Sim time once a pause has reached the worker. Pause shows at once, but the worker finishes
- * the batch it is in, so one more snapshot can still arrive; read too early, a Step afterwards
- * looks longer than its size. Paused time never moves, so it is read once it has held for 400 ms.
+ * Sim time once a Pause or Stop has reached the worker. Both show at once, but the worker
+ * finishes the batch it is in, so one more snapshot can still arrive; read too early, a Step
+ * afterwards looks longer than its size, or a value read at Stop is already out of date. Time
+ * never moves while paused or stopped, so it is read once it has held for 400 ms.
  */
-export async function pausedSimTime(page: Page): Promise<number> {
+export async function settledSimTime(page: Page): Promise<number> {
   let last = await simTime(page);
   let since = Date.now();
   await expect
@@ -98,7 +99,7 @@ export async function pausedSimTime(page: Page): Promise<number> {
         if (t !== last) [last, since] = [t, Date.now()];
         return Date.now() - since;
       },
-      { timeout: 30_000, intervals: [50], message: 'sim time settles after Pause' },
+      { timeout: 30_000, intervals: [50], message: 'sim time settles after Pause or Stop' },
     )
     .toBeGreaterThanOrEqual(400);
   return last;
