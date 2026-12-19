@@ -32,7 +32,7 @@ export interface BuildOptions {
   /** Parts left out entirely (failed open, Phase 4 design §6). */
   omit?: ReadonlySet<PartId>;
   /** Numeric params replaced per part (damaged batteries, battery charge). */
-  overrides?: Readonly<Record<PartId, Readonly<Record<string, number>>>>;
+  overrides?: Readonly<Record<PartId, Readonly<Record<string, number | string>>>>;
 }
 
 export function buildNetlist(

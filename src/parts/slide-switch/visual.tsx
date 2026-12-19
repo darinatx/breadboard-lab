@@ -3,6 +3,15 @@ import { LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 export default defineVisual({
   kind: 'slide-switch',
+  /** Blue body with its white slider. */
+  binIcon() {
+    return (
+      <>
+        <rect x="4" y="11" width="24" height="10" rx="2" fill="#2b5fa8" />
+        <rect x="9" y="12" width="7" height="8" rx="1" fill="#e9e9e9" />
+      </>
+    );
+  },
   bodyRects(pins) {
     const a = pins['a'];
     const c = pins['common'];

@@ -153,8 +153,13 @@ test('REQ-UI-006: the meter is titled, says OFF when off, always shows its probe
   const meter = page.getByTestId('multimeter');
   await expect(meter).toBeVisible();
   if (phone) {
+    // In the Sandbox the phone's meter is the Meter side of the Instruments sheet (Phase 7a).
     const sheet = page.getByTestId('sheet-meter');
-    await expect(sheet.getByRole('heading', { name: 'Multimeter' })).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: 'Instruments' })).toBeVisible();
+    await expect(sheet.getByRole('radio', { name: 'Meter' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await expect(page.getByTestId('meter-display')).toHaveText('OFF');
     // Sized to its content: no empty half-sheet, nothing scrolled out of view.
     const fits = await sheet.evaluate((el) => {
@@ -222,6 +227,55 @@ test('REQ-BB-011, REQ-INT-001: in a lesson too, Parts leaves the board where it 
   await sameHole(page, before);
   await toggleParts(page);
   await sameHole(page, before);
+});
+
+test('REQ-INS-021, REQ-UI-011: below 700 px on a wide screen, Meter opens one Instruments card with a Meter / Scope switch', async ({
+  page,
+}) => {
+  // A 650 px window is the wide layout on both projects; mobile-touch drives it by touch.
+  await page.setViewportSize({ width: 650, height: 800 });
+  await openApp(page);
+  await expect(page.locator('[data-testid="scope-button"]:visible')).toHaveCount(0);
+  const meterButton = page.locator('[data-testid="meter-button"]:visible');
+  await press(page, meterButton);
+  await expect(meterButton).toHaveAttribute('aria-pressed', 'true');
+  const card = page.getByTestId('instruments-card');
+  await expect(card.getByRole('heading', { name: 'Instruments' })).toBeVisible();
+  await expect(card.getByRole('radio', { name: 'Meter' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('meter-display')).toHaveText('OFF');
+  // The card stays inside the board area.
+  const area = await box(page.getByTestId('board-area'));
+  const c = await box(card);
+  expect(c.x).toBeGreaterThanOrEqual(area.x);
+  expect(c.x + c.width).toBeLessThanOrEqual(area.x + area.width);
+  expect(c.y).toBeGreaterThanOrEqual(area.y);
+  // Scope: the same card switches to the oscilloscope, with its probes ready to drag.
+  await press(page, card.getByRole('radio', { name: 'Scope' }));
+  await expect(card.getByTestId('scope-screen')).toBeVisible();
+  await expect(card.getByTestId('scope-dock-ch1')).toBeVisible();
+  // Touch targets are 44 px (a mouse gets the compact size).
+  const touch = test.info().project.name === 'mobile-touch';
+  for (const target of await card.getByRole('button').all())
+    if (touch && (await target.isVisible())) {
+      const b = await box(target);
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+    }
+  // Closing the card leaves the scope on; Meter brings it back where it was.
+  await press(page, card.getByRole('button', { name: 'Close instruments' }));
+  await expect(card).toBeHidden();
+  await press(page, meterButton);
+  await expect(card.getByRole('radio', { name: 'Scope' })).toHaveAttribute('aria-checked', 'true');
+  // Wider, the scope card and the Scope button take over; narrower again, the card returns.
+  await page.setViewportSize({ width: 800, height: 800 });
+  await expect(page.getByTestId('scope-float')).toBeVisible();
+  await expect(page.locator('[data-testid="scope-button"]:visible')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(card).toBeHidden();
+  await page.setViewportSize({ width: 650, height: 800 });
+  await expect(card.getByTestId('scope-screen')).toBeVisible();
+  await expect(page.getByTestId('scope-float')).toBeHidden();
 });
 
 test('REQ-UI-006: in a narrow board area the meter card fits inside it', async ({ page }) => {

@@ -49,7 +49,8 @@ export function actuate(store: AppStore, partId: string, down: boolean): void {
   if (!down) setLatched(store, partId, false);
   for (const input of entry.value.def.inputs ?? []) {
     if (input.type === 'boolean') store.sim.setInput(partId, input.key, down);
-    else if (down) {
+    // Sliders are set from the part card or by dragging, never by a tap (REQ-INS-025).
+    else if (input.type === 'enum' && down) {
       const cur = store.sim.inputOf(partId, input.key);
       const i = input.values.indexOf(String(cur));
       store.sim.setInput(

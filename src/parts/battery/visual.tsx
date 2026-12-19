@@ -1,6 +1,6 @@
 import { defaultBody } from '../../circuit/placement.ts';
 import { defineVisual, fmt } from '../../render/visual.ts';
-import { LegEnd, PartRoot } from '../../render/visualKit.tsx';
+import { iconText, LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 const SIZE: Record<string, { w: number; h: number; label: string }> = {
   'battery-9v': { w: 3.2, h: 2, label: '9V' },
@@ -10,6 +10,17 @@ const SIZE: Record<string, { w: number; h: number; label: string }> = {
 
 export default defineVisual({
   kind: 'battery',
+  /** The case with the chosen pack's voltage (REQ-INT-001). */
+  binIcon(look) {
+    return (
+      <>
+        <rect x="5" y="9" width="22" height="16" rx="2" fill="#33373f" stroke="#888" />
+        <rect x="9" y="5" width="4" height="4" fill="#bbb" />
+        <rect x="19" y="5" width="4" height="4" fill="#bbb" />
+        {iconText(look.text ?? '9V', { x: 16, y: 21, size: 9, fill: '#fff', maxWidth: 20 })}
+      </>
+    );
+  },
   bodyRects(pins, part) {
     const body = part.body ?? defaultBody(pins);
     const s = SIZE[part.defId] ?? { w: 3.2, h: 2 };

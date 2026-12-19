@@ -34,6 +34,10 @@ test('REQ-SBX-001: the Sandbox opens from the lesson list with every part and a 
 });
 
 test('REQ-SBX-002: the Damage toggle and the Settings switch are one setting', async ({ page }) => {
+  // The header has Damage and Repair all from 1310 px (Phase 7a design §2.1); narrower, the
+  // Circuit menu has them, as on phones.
+  if (test.info().project.name === 'desktop')
+    await page.setViewportSize({ width: 1440, height: 720 });
   await openApp(page);
   const phone = await isPhone(page);
   const toggle = async () => {
@@ -61,6 +65,10 @@ test('REQ-SBX-002: the Damage toggle and the Settings switch are one setting', a
 test('REQ-SBX-003: Repair all replaces every damaged part in one undoable edit', async ({
   page,
 }) => {
+  // The header has Damage and Repair all from 1310 px (Phase 7a design §2.1); narrower, the
+  // Circuit menu has them, as on phones.
+  if (test.info().project.name === 'desktop')
+    await page.setViewportSize({ width: 1440, height: 720 });
   await openApp(page);
   await loadCircuit(page, twoLeds);
   await setRunning(page, true);

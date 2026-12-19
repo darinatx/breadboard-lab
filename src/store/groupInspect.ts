@@ -5,7 +5,7 @@
  */
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import type { Catalog } from '../catalog/index.ts';
-import type { PartId } from '../circuit/document.ts';
+import type { InputMap, PartId } from '../circuit/document.ts';
 import { setSize, type ItemRef, type SelectionSet } from '../circuit/selection.ts';
 import type { Damage, SimSnapshot } from '../sim/snapshot.ts';
 import {
@@ -41,6 +41,8 @@ export function createGroupInspect(deps: {
     running: ReadonlySignal<boolean>;
     snapshot: ReadonlySignal<SimSnapshot | null>;
     damage: ReadonlySignal<Readonly<Record<PartId, Damage>>>;
+    /** Inputs as set, for limits a part sets itself (Phase 7a design §2). */
+    inputs?: ReadonlySignal<Readonly<Record<PartId, InputMap>>>;
   };
   now?: () => number;
 }): GroupInspect {
@@ -62,6 +64,7 @@ export function createGroupInspect(deps: {
       running: sim.running.value,
       snapshot: sim.snapshot.value,
       damage: sim.damage.value,
+      ...(sim.inputs ? { inputs: sim.inputs.value } : {}),
     });
   });
 

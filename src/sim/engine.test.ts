@@ -37,6 +37,27 @@ describe('engine', () => {
     expect(e.solve()).toEqual(before);
   });
 
+  it('REQ-INS-025: a slider input is snapped and clamped, and re-solves without rebuilding', () => {
+    const doc = circuit()
+      .part('B1', 'battery-9v', { '+': 'top+:1', '-': 'top-:1' })
+      .part('K1', 'knob-test-1k', { x: 'a5', y: 'a8' })
+      .wire('top+:4', 'b5')
+      .wire('top-:7', 'b8')
+      .build();
+    const e = createEngine(testCatalog);
+    e.load(doc, 1);
+    const at = (): number => e.solve().parts['K1']?.current ?? 0;
+    expect(at()).toBeCloseTo(9 / 501.5, 5);
+    expect(e.setInput('K1', 'ohms', 248.6, 2).ok).toBe(true);
+    expect(at()).toBeCloseTo(9 / 251.5, 5);
+    expect(e.setInput('K1', 'ohms', 5, 3).ok).toBe(true);
+    expect(at()).toBeCloseTo(9 / 101.5, 5);
+    expect(e.setInput('K1', 'ohms', Number.NaN, 4).ok).toBe(false);
+    expect(e.setInput('K1', 'ohms', 'loud', 4).ok).toBe(false);
+    expect(at()).toBeCloseTo(9 / 101.5, 5);
+    expect(e.buildCount).toBe(1);
+  });
+
   it('REQ-SIM-011: inputs survive a reload for parts that still exist', () => {
     const e = createEngine(testCatalog);
     e.load(r9, 1);

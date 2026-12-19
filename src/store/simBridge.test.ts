@@ -81,6 +81,40 @@ describe('simulation bridge', () => {
     ).toBeLessThan(0.02);
   });
 
+  it('REQ-SIM-022, REQ-INS-002: Reset powers off before the engine resets, so no clock tick moves the reset engine on', async () => {
+    // Found in T16: with the reset sent first, a tick between it and the power-off charged a
+    // capacitor for one more 5 ms chunk after Reset (about 0.045 V on the 10 kΩ + 100 µF).
+    const base = createSimHost(() => createInlineWorker(createEngine(testCatalog)));
+    const calls: string[] = [];
+    const host = {
+      ...base,
+      setPowered(on: boolean) {
+        calls.push(`power ${on}`);
+        return base.setPowered(on);
+      },
+      setPaused(on: boolean) {
+        calls.push(`paused ${on}`);
+        return base.setPaused(on);
+      },
+      reset() {
+        calls.push('reset');
+        return base.reset();
+      },
+    };
+    const store = createAppStore(null, { catalog: testCatalog, host });
+    store.editor.resetDocument(doc('R10 a'));
+    store.sim.setRunning(true);
+    store.sim.pause();
+    store.sim.setInput('S1', 'position', 'b');
+    await flush();
+    calls.length = 0;
+    store.sim.reset();
+    expect([...calls].sort()).toEqual(['paused false', 'power false', 'reset']);
+    expect(calls.at(-1)).toBe('reset');
+    await flush();
+    expect(store.sim.inputOf('S1', 'position')).toBe('a');
+  });
+
   it('REQ-INS-007: the meter config reaches the worker and the reading comes back', async () => {
     const store = createAppStore(null, { catalog: testCatalog });
     store.editor.resetDocument(doc('R2'));
@@ -289,5 +323,37 @@ describe('simulation bridge, failures (Phase 4)', () => {
     store.sim.replaceMeterFuse();
     await flush();
     expect(store.sim.snapshot.value?.meter?.state).not.toBe('fuse');
+  });
+
+  it('REQ-INS-019: Pause keeps the LED lit and time still; Step advances it; Stop ends the pause', async () => {
+    const store = createAppStore(null, { catalog: testCatalog });
+    store.editor.resetDocument(doc('R1'));
+    store.sim.setRunning(true);
+    await flush();
+    store.sim.pause();
+    await flush();
+    expect(store.sim.paused.value).toBe(true);
+    expect(store.sim.snapshot.value?.parts['D1']?.outputs['lit']).toBe(true);
+    const t = store.sim.simTime.value;
+    store.sim.setStepSize(0.1);
+    store.sim.step();
+    await flush();
+    expect(store.sim.simTime.value).toBeCloseTo(t + 0.1, 9);
+    store.sim.setRunning(false);
+    expect(store.sim.paused.value).toBe(false);
+    // Not running: Pause and Step do nothing.
+    store.sim.pause();
+    store.sim.step();
+    expect(store.sim.paused.value).toBe(false);
+  });
+
+  it('REQ-INS-020: speed is clamped to 0.01×–10× and kept across Stop and Run', async () => {
+    const store = createAppStore(null, { catalog: testCatalog });
+    store.sim.setSpeed(50);
+    expect(store.sim.speed.value).toBe(10);
+    store.sim.setSpeed(0.1);
+    store.sim.setRunning(true);
+    store.sim.setRunning(false);
+    expect(store.sim.speed.value).toBe(0.1);
   });
 });

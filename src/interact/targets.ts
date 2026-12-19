@@ -1,7 +1,11 @@
 /** Resolves what a pointer is over (Phase 3 design §9.1). DOM-reading but store-free. */
 import type { HoleKey } from '../board/keys.ts';
+import type { ProbeId } from '../circuit/layout.ts';
 import type { DragTarget } from '../store/editor.ts';
 import type { AreaTarget, ItemTarget, Target, ToolKind } from './gestures.ts';
+
+const PROBES: readonly string[] = ['red', 'black', 'ch1', 'ch2', 'ground'] satisfies ProbeId[];
+const isProbeId = (s: string | null): s is ProbeId => s !== null && PROBES.includes(s);
 
 /** Target from the element under the pointer and the nearest hole. */
 export function resolveTarget(el: Element | null, hole: HoleKey | null, tool: ToolKind): Target {
@@ -9,8 +13,8 @@ export function resolveTarget(el: Element | null, hole: HoleKey | null, tool: To
   if (tool === 'wiring' && hole) return { kind: 'hole', key: hole };
   const probe = el?.closest('[data-probe]');
   if (probe) {
-    const color = probe.getAttribute('data-probe');
-    if (color === 'red' || color === 'black') return { kind: 'probe', color };
+    const id = probe.getAttribute('data-probe');
+    if (isProbeId(id)) return { kind: 'probe', probe: id };
   }
   // A one-sided body's bend handle (REQ-LAY-006).
   const dome = el?.closest('[data-dome-of]');
@@ -21,8 +25,8 @@ export function resolveTarget(el: Element | null, hole: HoleKey | null, tool: To
   if (part) {
     const id = part.getAttribute('data-part-id') ?? '';
     const r =
-      region === 'actuator' || region === 'dome' || region?.startsWith('leg:')
-        ? (region as `leg:${string}` | 'actuator' | 'dome')
+      region === 'actuator' || region === 'dome' || region === 'knob' || region?.startsWith('leg:')
+        ? (region as `leg:${string}` | 'actuator' | 'dome' | 'knob')
         : 'body';
     return { kind: 'part', id, region: r };
   }
@@ -50,7 +54,7 @@ export function dragTargetOf(
     case 'new-wire':
       return { kind: 'new-wire', from: t.from };
     case 'probe':
-      return { kind: 'probe', color: t.color };
+      return { kind: 'probe', probe: t.probe };
     case 'part':
       // The dome's bend handle moves only the body (REQ-LAY-006).
       if (t.region === 'dome') return { kind: 'body', partId: t.id };

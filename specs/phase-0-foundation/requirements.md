@@ -7,6 +7,7 @@
 | Date | Change | Reason |
 |---|---|---|
 | 2026-12-14 | Initial version | Give the scaffold's checks traceable IDs |
+| 2026-12-19 | REQ-NFR-005: Musts of a phase not yet started (no `tasks.md`) are listed as planned and don't fail the trace. | Phase 7a's PR committed Phase 7a2's approved requirements before that phase started; CI failed on them |
 
 ## Scope
 The repository scaffold: build, lint/format/type-check, test harnesses, module-boundary enforcement, traceability tooling and an empty responsive app shell. No product features.
@@ -45,11 +46,12 @@ The repository scaffold: build, lint/format/type-check, test harnesses, module-b
 
 ### REQ-NFR-005 — Traceability report
 - **Priority:** Must
-- **Statement:** The system shall provide `npm run trace`, which lists every requirement ID from `specs/phase-*/requirements.md` with its priority and the test files that reference it, lists test titles that contain no REQ ID, and exits non-zero if a Must requirement has no test or a test title has no REQ ID.
+- **Statement:** The system shall provide `npm run trace`, which lists every requirement ID from `specs/phase-*/requirements.md` with its priority and the test files that reference it, lists test titles that contain no REQ ID, and exits non-zero if a Must requirement has no test or a test title has no REQ ID. A phase not yet started (its folder has no `tasks.md`) lists its untested Musts as *planned*; they don't fail the trace.
 - **Acceptance criteria:**
   - **Given** requirements text with a Must requirement and test source referencing it, **then** the report marks it covered.
   - **Given** a Must requirement no test references, **then** it is reported as uncovered and the exit code is 1.
   - **Given** a test `it('does a thing')` with no REQ ID, **then** it is reported.
+  - **Given** an untested Must in a phase folder with no `tasks.md`, **then** it is reported as planned and the exit code stays 0.
 
 ### REQ-NFR-006 — Responsive app shell
 - **Priority:** Should

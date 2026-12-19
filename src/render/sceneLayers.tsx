@@ -1,4 +1,5 @@
 /** Wires, parts, probes and drag previews, in board units (Phase 3 design §8). */
+import type { HoleKey } from '../board/keys.ts';
 import type { CatalogEntry } from '../catalog/index.ts';
 import type { CircuitDocument, PlacedPart, Point, Wire, WireColor } from '../circuit/document.ts';
 import { holePoint } from '../circuit/geometry.ts';
@@ -6,7 +7,7 @@ import { pinPoints } from '../circuit/placement.ts';
 import type { AppStore } from '../store/appStore.ts';
 import type { Ghost } from '../store/editor.ts';
 import { useMemo } from 'preact/hooks';
-import { handleBeside, probeLean } from '../circuit/layout.ts';
+import { handleBeside, probeLean, type ProbeId } from '../circuit/layout.ts';
 import { crossingsOf, type Crossing } from './crossings.ts';
 import { bodyRectsOf } from './layout.ts';
 import type { FocusItem } from './focus.ts';
@@ -444,7 +445,7 @@ export function GhostLayer(props: { store: AppStore; ghost: Ghost | null }) {
         </g>
       );
     case 'probe':
-      return <Probe color={ghost.color} at={ghost.point} ghost />;
+      return <Probe probe={ghost.probe} at={ghost.point} ghost />;
     case 'items':
       return <ItemsGhost store={store} ghost={ghost} />;
     case 'area':
@@ -501,56 +502,86 @@ function ItemsGhost(props: { store: AppStore; ghost: Extract<Ghost, { kind: 'ite
   );
 }
 
+/** The number on a scope probe's grip, so channels differ by more than color. */
+const PROBE_MARK: Partial<Record<ProbeId, string>> = { ch1: '1', ch2: '2', ground: '⏚' };
+
+/**
+ * A probe in a hole: the meter's red and black, or the scope's CH1, CH2 and ground clip in the
+ * scope colors (REQ-INS-005, REQ-INS-021). Its lead is the shaft; `data-probe` makes it draggable.
+ */
 export function Probe(props: {
-  color: 'red' | 'black';
+  probe: ProbeId;
   at: Point;
   /** Unit direction of the handle; defaults to the probe's usual lean (REQ-LAY-005). */
   lean?: Point;
   ghost?: boolean;
 }) {
-  const { at, color } = props;
+  const { at, probe } = props;
   // Tip in the hole, handle leaning away so it doesn't hide what it measures.
-  const lean = props.lean ?? probeLean(at, [], color);
+  const lean = props.lean ?? probeLean(at, [], probe);
   const SHAFT = 2.68;
   const hx = at.x + lean.x * SHAFT;
   const hy = at.y + lean.y * SHAFT;
   const angle = (Math.atan2(lean.x, -lean.y) * 180) / Math.PI;
+  const mark = PROBE_MARK[probe];
   return (
     <g
-      class={`probe probe--${color}${props.ghost ? ' probe--ghost' : ''}`}
-      {...(props.ghost ? {} : { 'data-probe': color })}
+      class={`probe probe--${probe}${props.ghost ? ' probe--ghost' : ''}`}
+      {...(props.ghost ? {} : { 'data-probe': probe })}
     >
       <line class="probe__shaft" x1={fmt(at.x)} y1={fmt(at.y)} x2={fmt(hx)} y2={fmt(hy)} />
-      <rect
-        class="probe__grip"
-        x={fmt(hx - 0.45)}
-        y={fmt(hy - 1.6)}
-        width={0.9}
-        height={1.8}
-        rx={0.3}
-        transform={`rotate(${fmt(angle)} ${fmt(hx)} ${fmt(hy)})`}
-      />
+      <g transform={`rotate(${fmt(angle)} ${fmt(hx)} ${fmt(hy)})`}>
+        <rect
+          class="probe__grip"
+          x={fmt(hx - 0.45)}
+          y={fmt(hy - 1.6)}
+          width={0.9}
+          height={1.8}
+          rx={0.3}
+        />
+        {mark && (
+          <text class="probe__mark" x={fmt(hx)} y={fmt(hy - 0.5)} aria-hidden="true">
+            {mark}
+          </text>
+        )}
+      </g>
       <circle class="probe__tip" cx={fmt(at.x)} cy={fmt(at.y)} r={0.3} />
     </g>
   );
 }
 
+/** The meter's probes while it's on, and the scope's while it's open (REQ-INS-005, 021). */
 export function ProbesLayer(props: { store: AppStore }) {
   const m = props.store.editor.meter.value;
+  const sc = props.store.scope.state.value;
   const d = props.store.editor.drag.value?.target;
   const doc = props.store.editor.doc.value;
   const catalog = props.store.catalog;
   // Recomputed when a probe's hole or the parts change, not while dragging (design §5 Probes).
   const bodies = useMemo(() => [...bodyRectsOf(doc, catalog).values()].flat(), [doc, catalog]);
-  if (m.mode === 'off') return null;
+  const placed: [ProbeId, HoleKey | null][] = [
+    ...(sc.open
+      ? ([
+          ['ground', sc.ground],
+          ['ch2', sc.channels[1].probe],
+          ['ch1', sc.channels[0].probe],
+        ] as [ProbeId, HoleKey | null][])
+      : []),
+    ...(m.mode !== 'off'
+      ? ([
+          ['black', m.black],
+          ['red', m.red],
+        ] as [ProbeId, HoleKey | null][])
+      : []),
+  ];
+  if (placed.length === 0) return null;
   return (
     <g class="probes">
-      {(['black', 'red'] as const).map((color) => {
-        const hole = m[color];
-        if (hole === null || (d?.kind === 'probe' && d.color === color)) return null;
+      {placed.map(([probe, hole]) => {
+        if (hole === null || (d?.kind === 'probe' && d.probe === probe)) return null;
         const at = holePoint(hole);
         return at ? (
-          <Probe key={color} color={color} at={at} lean={probeLean(at, bodies, color)} />
+          <Probe key={probe} probe={probe} at={at} lean={probeLean(at, bodies, probe)} />
         ) : null;
       })}
     </g>

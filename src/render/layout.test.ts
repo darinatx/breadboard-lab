@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { circuit } from '../circuit/builder.ts';
 import { testCatalog } from '../../tests/helpers/testCatalog.ts';
-import { bodyRectsOf, sideWithRoom } from './layout.ts';
+import { holePoint } from '../circuit/geometry.ts';
+import { bodyRectsOf, circuitBoxes, sideWithRoom } from './layout.ts';
 
 const contains = (r: { x: number; y: number; w: number; h: number }, x: number, y: number) =>
   x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
@@ -80,5 +81,34 @@ describe('body rects', () => {
       .build();
     const rects = bodyRectsOf(doc, testCatalog);
     for (const id of ['S1', 'SW1', 'D2']) expect(rects.get(id)?.length, id).toBeGreaterThan(0);
+  });
+});
+
+describe('the circuit the board slides clear of cards (Phase 7a design §2, T17)', () => {
+  const doc = circuit()
+    .part('R1', 'resistor-470', { '1': 'i6', '2': 'i12' })
+    .wire('j14', 'top-:14')
+    .build();
+
+  it('REQ-INS-021, REQ-INS-005: every part, wire segment, probe clip and marked hole is a box', () => {
+    const catalog = testCatalog;
+    expect(circuitBoxes({ ...doc, parts: {}, wires: {} }, catalog, [])).toEqual([]);
+    const boxes = circuitBoxes(doc, catalog, [
+      ['ch1', 'g12'],
+      ['ch2', null],
+    ]);
+    // R1, the wire's one segment and CH1's clip; CH2 isn't placed.
+    expect(boxes).toHaveLength(3);
+    const r1 = bodyRectsOf(doc, catalog).get('R1')![0]!;
+    expect(boxes[0]!.minX).toBeLessThanOrEqual(r1.x);
+    expect(boxes[0]!.maxX).toBeGreaterThanOrEqual(r1.x + r1.w);
+    // The clip covers its tip and its grip, 2.68 along its lean.
+    const g12 = holePoint('g12')!;
+    const clip = boxes[2]!;
+    expect(clip.minX).toBeLessThanOrEqual(g12.x - 0.3);
+    expect(clip.maxX).toBeGreaterThanOrEqual(g12.x + 0.3);
+    expect(clip.maxX - clip.minX).toBeGreaterThan(2);
+    // A lesson's marked hole counts too.
+    expect(circuitBoxes(doc, catalog, [], ['a30'])).toHaveLength(3);
   });
 });

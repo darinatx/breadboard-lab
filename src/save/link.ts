@@ -6,6 +6,7 @@
  */
 import { HOLE_COUNT, holeAtIndex, holeIndex, type HoleKey } from '../board/keys.ts';
 import type { Catalog } from '../catalog/index.ts';
+import { inputFromIndex, inputIndex } from '../catalog/inputs.ts';
 import { WIRE_COLORS } from '../circuit/document.ts';
 import { holePoint } from '../circuit/geometry.ts';
 import { err, ok, type Result } from '../core/result.ts';
@@ -261,7 +262,15 @@ export function encodeLink(f: SaveFileV2, catalog: Catalog): Result<Uint8Array, 
       for (const d of defs) {
         const v = inputs[d.key];
         if (v === undefined) continue;
-        w.uint(d.type === 'boolean' ? (v ? 1 : 0) : Math.max(0, d.values.indexOf(v as string)));
+        w.uint(
+          d.type === 'boolean'
+            ? v
+              ? 1
+              : 0
+            : d.type === 'enum'
+              ? Math.max(0, d.values.indexOf(v as string))
+              : inputIndex(d, Number(v)),
+        );
       }
     }
   }
@@ -382,11 +391,12 @@ function readBody(r: Reader, catalog: Catalog): SaveFileV2 {
     if (flags & 4) part.bodySide = flags & 8 ? -1 : 1;
     if (flags & 128) {
       const mask = r.uint();
-      const values: Record<string, boolean | string> = {};
+      const values: Record<string, boolean | string | number> = {};
       (def.inputs ?? []).forEach((d, k) => {
         if (!(mask & (1 << k))) return;
         const v = r.uint();
         if (d.type === 'boolean') values[d.key] = v === 1;
+        else if (d.type === 'number') values[d.key] = inputFromIndex(d, v);
         else {
           const s = d.values[v];
           if (s === undefined) throw new Truncated();

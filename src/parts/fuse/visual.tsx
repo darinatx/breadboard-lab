@@ -13,6 +13,45 @@ import { Leg, LegEnd, PartRoot } from '../../render/visualKit.tsx';
 /** A glass tube with metal caps and a thin wire inside (REQ-FAIL-010). */
 export default defineVisual({
   kind: 'fuse',
+  /** Glass tube between metal caps, its thin wire inside. */
+  binIcon() {
+    return (
+      <>
+        <line x1="1" y1="16" x2="31" y2="16" class="pi-leg" />
+        <rect
+          x="6"
+          y="11"
+          width="20"
+          height="10"
+          rx="2"
+          fill="#dcebf5"
+          fill-opacity="0.55"
+          stroke="#9fb3c2"
+        />
+        <line x1="9" y1="16" x2="23" y2="16" stroke="#8a8f94" stroke-width="1.2" />
+        <rect
+          x="4"
+          y="10.5"
+          width="5"
+          height="11"
+          rx="1.5"
+          fill="#c9ccd1"
+          stroke="#8a8f94"
+          stroke-width="0.6"
+        />
+        <rect
+          x="23"
+          y="10.5"
+          width="5"
+          height="11"
+          rx="1.5"
+          fill="#c9ccd1"
+          stroke="#8a8f94"
+          stroke-width="0.6"
+        />
+      </>
+    );
+  },
   bodyRects(pins) {
     const a = pins['1'];
     const b = pins['2'];

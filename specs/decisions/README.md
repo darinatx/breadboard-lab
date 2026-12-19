@@ -19,3 +19,5 @@ One file per significant decision: `ADR-NNN-short-title.md`, using [the template
 | [013](ADR-013-guided-steps.md) | Guided steps can be finished by what the player did, not only by the circuit | Accepted |
 | [014](ADR-014-board-layering-and-wire-routing.md) | Board layering and wire routing | Accepted |
 | [015](ADR-015-save-and-link-formats.md) | Save file and share link formats | Accepted |
+| [016](ADR-016-stateful-devices-and-stepping.md) | Stateful devices, fixed-step transient path and real-time pacing | Accepted |
+| [017](ADR-017-oscilloscope-sampling.md) | Oscilloscope sampling in the worker | Accepted |

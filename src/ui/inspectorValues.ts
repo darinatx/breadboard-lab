@@ -1,5 +1,7 @@
 /** Inspector voltage and current as shown (Phase 3 design §10). Pure. */
-import type { PartDef } from '../catalog/define.ts';
+import type { InputDef, PartDef } from '../catalog/define.ts';
+import type { CardContext, CardInfo, PartVisual } from '../render/visual.ts';
+import type { Damage, PartReading } from '../sim/snapshot.ts';
 
 /**
  * Polarized parts keep the sign (negative means reverse); parts without polarity show
@@ -48,8 +50,28 @@ export function partStatus(
 }
 
 /** Damage as the inspector names it (REQ-FAIL-012). */
-export const DAMAGE_TEXT: Record<'burned-out' | 'overheated' | 'blown', string> = {
+export const DAMAGE_TEXT: Record<Damage['kind'], string> = {
   'burned-out': 'Burned out',
   overheated: 'Overheated',
   blown: 'Blown',
+  vented: 'Burst',
 };
+
+/** The part's slider inputs, in the def's order (REQ-INS-025). */
+export function numberInputs(def: PartDef): Extract<InputDef, { type: 'number' }>[] {
+  return (def.inputs ?? []).filter((i) => i.type === 'number');
+}
+
+/**
+ * The part's own card lines (Phase 7a design §2): from the latest reading, running or stopped,
+ * so a stopped capacitor still shows its charge (REQ-SIM-022); none for a damaged part.
+ */
+export function cardShown(
+  visual: Pick<PartVisual, 'card'> | null | undefined,
+  reading: PartReading | undefined,
+  ctx: CardContext,
+  damaged: boolean,
+): CardInfo | null {
+  if (damaged || !reading || !visual?.card) return null;
+  return visual.card(reading, ctx);
+}

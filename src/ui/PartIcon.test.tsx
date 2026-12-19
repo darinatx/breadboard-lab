@@ -32,4 +32,16 @@ describe('PartIcon', () => {
     expect(text('6V')).toBe('6V');
     expect(text('9V')).toBe('9V');
   });
+
+  it("REQ-INT-001, REQ-INT-003: a kind with no icon of its own gets a neutral chip, not another part's picture", () => {
+    const els = expand(<PartIcon kind="no-such-kind" />);
+    expect(findAll(els, (e) => e.props['data-fallback'] === 'true')).toHaveLength(1);
+    // A real kind draws its own icon instead.
+    expect(
+      findAll(
+        expand(<PartIcon kind="zener" text="5V1" />),
+        (e) => e.props['data-fallback'] === 'true',
+      ),
+    ).toHaveLength(0);
+  });
 });

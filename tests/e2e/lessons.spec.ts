@@ -222,11 +222,32 @@ const toolLabels = (page: Page) =>
       .filter((t) => t.offsetParent)
       .map((t) => [t.textContent, Math.round(t.getBoundingClientRect().width)] as const),
   );
-const headerOverflow = (page: Page) =>
-  page.evaluate(() => {
-    const bar = document.querySelector('.bar')!;
-    return bar.scrollWidth - bar.clientWidth;
-  });
+/**
+ * How far the header's content runs past its content edge, inside its side padding (px; ≤ 0
+ * fits). With `spare`, as if its content were that much wider: the actions' right padding grows
+ * by it for the measurement only. The actions come last (pushed right), so they end at the
+ * content edge exactly when everything fits.
+ */
+const headerOverflow = (page: Page, spare = 0) =>
+  page.evaluate((extra) => {
+    const bar = document.querySelector<HTMLElement>('.bar')!;
+    const actions = document.querySelector<HTMLElement>('.bar__actions')!;
+    const was = actions.style.paddingRight;
+    if (extra > 0)
+      actions.style.paddingRight = `${parseFloat(getComputedStyle(actions).paddingRight) + extra}px`;
+    const edge =
+      bar.getBoundingClientRect().left +
+      bar.clientLeft +
+      bar.clientWidth -
+      parseFloat(getComputedStyle(bar).paddingRight);
+    const past = Math.round((actions.getBoundingClientRect().right - edge) * 10) / 10;
+    const over = Math.max(bar.scrollWidth - bar.clientWidth, past);
+    actions.style.paddingRight = was;
+    return over;
+  }, spare);
+
+/** Room every header cut-off leaves in its fullest state, in DejaVu Sans too (guidelines §4). */
+const HEADER_SPARE = 8;
 
 for (const width of [600, 825, 1000, 1280]) {
   test(`REQ-UI-010, REQ-LES-020: at ${width} px the tool buttons a lesson names keep their labels`, async ({
@@ -246,11 +267,103 @@ for (const width of [600, 825, 1000, 1280]) {
         labels.map(([t]) => t),
         screen,
       ).toEqual(expect.arrayContaining(['Parts', 'Wire', 'Run']));
+      if (screen === 'sandbox') {
+        // Below 700 px Meter opens the Instruments card and Scope leaves the header.
+        expect(labels.map(([t]) => t)).toContain('Meter');
+        expect(labels.some(([t]) => t === 'Scope')).toBe(width >= 700);
+      }
       for (const [t, w] of labels) expect(w, `${screen}: ${t}`).toBeGreaterThan(10);
       expect(await headerOverflow(page), screen).toBeLessThanOrEqual(0);
     }
   });
 }
+
+/** Both sides of every header breakpoint (guidelines §4; Phase 7a design §2.1), widest first. */
+const TIGHT_WIDTHS = [
+  2020, 2019, 1700, 1699, 1440, 1310, 1309, 1100, 1099, 1030, 1029, 980, 979, 930, 929, 860, 859,
+  800, 799, 760, 759, 700, 699, 600,
+];
+/** From here the header's tool labels sit beside their icons; below it, under them. */
+const LABELS_BESIDE_MIN = 2020;
+
+/** The fullest header: a damaged part (Repair all), Damage off, Stop and Resume, 0.01×. */
+const fillHeader = (page: Page) =>
+  page.evaluate(() => {
+    const s = (window as unknown as { __bbl: FullStore }).__bbl;
+    s.editor.resetDocument({
+      schemaVersion: 1,
+      board: { splitRails: false },
+      parts: {
+        R9: {
+          id: 'R9',
+          defId: 'resistor-470',
+          label: 'R9',
+          rotation: 0,
+          pinHoles: { '1': 'a40', '2': 'a44' },
+        },
+      },
+      wires: {},
+    });
+    s.sim.damage.value = { R9: { kind: 'burned-out', at: 0 } };
+    s.sim.setDamageEnabled(false);
+    s.sim.setRunning(true);
+    s.sim.pause();
+    s.sim.setSpeed(0.01);
+  });
+interface FullStore {
+  editor: { resetDocument(d: unknown): void };
+  sim: {
+    damage: { value: unknown };
+    setDamageEnabled(on: boolean): void;
+    setRunning(on: boolean): void;
+    pause(): void;
+    setSpeed(x: number): void;
+  };
+}
+
+test('REQ-UI-010, REQ-UI-011, REQ-INS-019, REQ-INS-020, REQ-INS-021, REQ-SBX-003: the fullest header fits at every breakpoint with 8 px to spare, with Scope, in the Sandbox and a lesson', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('bbl.e2e.started')) return;
+    sessionStorage.setItem('bbl.e2e.started', '1');
+    localStorage.setItem('bbl.screen.last', 'sandbox');
+    localStorage.setItem('bbl.lessons.unlockAll', '1');
+    localStorage.setItem('bbl.tip.controls.dismissed', '1');
+  });
+  await page.setViewportSize({ width: 2020, height: 700 });
+  await page.goto('/');
+  for (const screen of ['sandbox', 'lesson']) {
+    await page.setViewportSize({ width: 2020, height: 700 });
+    if (screen === 'lesson') {
+      await press(page, page.getByTestId('back-to-lessons'));
+      // The widest lesson header: Wire and Meter both shown.
+      await press(page, page.getByTestId('lesson-ch3-01-resistors-in-series'));
+      await press(page, page.getByTestId('lesson-intro').getByRole('button', { name: 'Start' }));
+    }
+    await page.locator('svg.board [data-hole="a1"]').first().waitFor();
+    await fillHeader(page);
+    await expect(page.locator('[data-testid="pause"]:visible')).toContainText('Resume');
+    await expect(page.locator('[data-testid="repair-all"]:visible')).toBeVisible();
+    for (const width of TIGHT_WIDTHS) {
+      await page.setViewportSize({ width, height: 700 });
+      // Widest first, so a frame before the header re-renders has too much in it, never too little.
+      // Room to spare, so a wider font (CI's DejaVu Sans) or one more button still fits.
+      await expect
+        .poll(() => headerOverflow(page, HEADER_SPARE), { message: `${screen} at ${width} px` })
+        .toBeLessThanOrEqual(0);
+      await expect(page.locator('.bar__tools .button').first()).toHaveCSS(
+        'flex-direction',
+        width >= LABELS_BESIDE_MIN ? 'row' : 'column',
+      );
+      await expect(page.locator('[data-testid="time"]:visible')).toHaveText('0.01×');
+      // The Sandbox has Scope from 700 px; lessons don't offer it until Phase 7a2.
+      await expect(page.locator('[data-testid="scope-button"]:visible')).toHaveCount(
+        screen === 'sandbox' && width >= 700 ? 1 : 0,
+      );
+    }
+  }
+});
 
 test("REQ-LES-020, REQ-UI-010: a step's Next stays in view when the panel scrolls", async ({
   page,

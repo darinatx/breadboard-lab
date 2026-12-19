@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openApp } from './helpers/board.ts';
 import { center, isPhone, longPress, openBin, press } from './helpers/build.ts';
 
-test('REQ-INT-001, REQ-CMP-012: the bin lists the seven kinds by category; side panel on desktop, sheet on phones', async ({
+test('REQ-INT-001, REQ-INT-003, REQ-CMP-012, REQ-CMP-013…020: the bin lists the kinds by category; side panel on desktop, sheet on phones', async ({
   page,
 }) => {
   await openApp(page);
@@ -16,11 +16,13 @@ test('REQ-INT-001, REQ-CMP-012: the bin lists the seven kinds by category; side 
       ]),
     );
   expect(groups).toEqual([
-    ['Power', ['battery']],
-    ['Passive', ['resistor']],
+    ['Power', ['battery', 'bench-supply', 'usb-supply']],
+    ['Passive', ['potentiometer', 'resistor']],
+    // Their own group, so the rows can read "Ceramic" and "Electrolytic" (Phase 7a T17).
+    ['Capacitors', ['capacitor-ceramic', 'capacitor-electrolytic']],
     ['Protection', ['fuse']],
-    ['Semiconductors', ['diode', 'led']],
-    ['Input', ['pushbutton', 'slide-switch']],
+    ['Semiconductors', ['diode', 'led', 'zener']],
+    ['Input', ['ldr', 'pushbutton', 'slide-switch', 'thermistor']],
   ]);
   await expect(bin.locator('[data-kind="ohmic-test"], [data-kind="meter"]')).toHaveCount(0);
   if (await isPhone(page))
@@ -40,6 +42,12 @@ test('REQ-INT-001, REQ-CMP-012: the bin lists the seven kinds by category; side 
   await expect(icon('led').locator('path[fill="#ff3b3b"]')).toHaveCount(1);
   await expect(icon('resistor').locator('rect[width="2"]')).toHaveCount(4);
   await expect(value('resistor').locator('.vswatch')).toHaveCount(0);
+  // Every part draws its own icon; printed values show on it (Phase 7a T17).
+  await expect(bin.locator('.part-icon [data-fallback]')).toHaveCount(0);
+  await expect(icon('capacitor-ceramic').locator('text')).toHaveText('104');
+  await expect(icon('capacitor-electrolytic').locator('text')).toHaveText('100µ');
+  await expect(icon('zener').locator('text')).toHaveText('5V1');
+  await expect(icon('potentiometer').locator('text')).toHaveText('10k');
   await press(page, value('resistor'));
   const menu = page.getByTestId('value-menu');
   await expect(menu.getByRole('option')).toHaveCount(61);
@@ -81,8 +89,9 @@ test('REQ-INT-002: search filters parts and preselects the matching variant', as
   const kinds = () =>
     bin.locator('.bin__entry').evaluateAll((es) => es.map((e) => e.getAttribute('data-kind')));
   await search.fill('470');
-  expect(await kinds()).toEqual(['resistor']);
-  await expect(bin.locator('.value')).toHaveText('470 Ω');
+  // The 470 nF and 470 µF capacitors match too (Phase 7a), in their own group after Passive.
+  expect(await kinds()).toEqual(['resistor', 'capacitor-ceramic', 'capacitor-electrolytic']);
+  await expect(bin.locator('.bin__entry[data-kind="resistor"] .value')).toHaveText('470 Ω');
   await search.fill('4.7k');
   await expect(bin.locator('.value')).toHaveText('4.7 kΩ');
   await search.fill('green');

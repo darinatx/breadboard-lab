@@ -51,24 +51,34 @@ export function meterText(
 
 /** A rated quantity beside its limit (REQ-INS-011; Phase 4 design §11). */
 export interface LimitRow {
-  key: 'current' | 'power' | 'reverse';
+  key: 'current' | 'power' | 'reverse' | 'voltage';
   label: string;
   text: string;
   /** The limit alone, e.g. "20 mA". */
   max: string;
+  /** The live value alone, e.g. "14.9 mA". */
+  value: string;
   /** Live value ÷ limit. */
   fraction: number;
   /** ok below 80% of the limit, warn from 80%, over above it. */
   level: 'ok' | 'warn' | 'over';
 }
 
+/** Above the limit by more than solver rounding (1 ppm): a supply holding its limit isn't over. */
+const OVER = 1 + 1e-6;
 const level = (fraction: number): LimitRow['level'] =>
-  fraction > 1 ? 'over' : fraction >= 0.8 ? 'warn' : 'ok';
+  fraction > OVER ? 'over' : fraction >= 0.8 ? 'warn' : 'ok';
 const limit = (x: number, unit: string) => si(x, unit, { trim: true });
 
 /** Live rows for a running part: current, power and (when reversed) reverse voltage. */
 export function limitRows(
-  r: { maxCurrent?: number; maxPower?: number; maxReverseVoltage?: number },
+  r: {
+    maxCurrent?: number;
+    maxPower?: number;
+    maxReverseVoltage?: number;
+    maxWorkingVoltage?: number;
+    maxReverseWorkingVoltage?: number;
+  },
   live: { current: number; power: number; across: number },
 ): LimitRow[] {
   const rows: LimitRow[] = [];
@@ -79,6 +89,7 @@ export function limitRows(
       label: 'Current',
       text: `${si(i, 'A')} of ${limit(r.maxCurrent, 'A')} max`,
       max: limit(r.maxCurrent, 'A'),
+      value: si(i, 'A', { digits: 3 }),
       fraction: i / r.maxCurrent,
       level: level(i / r.maxCurrent),
     });
@@ -90,6 +101,7 @@ export function limitRows(
       label: 'Power',
       text: `${si(p, 'W')} of ${limit(r.maxPower, 'W')} max`,
       max: limit(r.maxPower, 'W'),
+      value: si(p, 'W', { digits: 3 }),
       fraction: p / r.maxPower,
       level: level(p / r.maxPower),
     });
@@ -101,8 +113,25 @@ export function limitRows(
       label: 'Reverse voltage',
       text: `${si(v, 'V')} of ${limit(r.maxReverseVoltage, 'V')} max`,
       max: limit(r.maxReverseVoltage, 'V'),
+      value: si(v, 'V', { digits: 3 }),
       fraction: v / r.maxReverseVoltage,
       level: level(v / r.maxReverseVoltage),
+    });
+  }
+  // Capacitors (REQ-FAIL-021, 022): reversed against the reverse rating where there is one,
+  // otherwise either direction against the working voltage.
+  const reversed = live.across < 0 && !!r.maxReverseWorkingVoltage;
+  const vMax = reversed ? r.maxReverseWorkingVoltage : r.maxWorkingVoltage;
+  if (vMax) {
+    const v = Math.abs(live.across);
+    rows.push({
+      key: reversed ? 'reverse' : 'voltage',
+      label: reversed ? 'Reverse voltage' : 'Voltage',
+      text: `${si(v, 'V')} of ${limit(vMax, 'V')} max`,
+      max: limit(vMax, 'V'),
+      value: si(v, 'V', { digits: 3 }),
+      fraction: v / vMax,
+      level: level(v / vMax),
     });
   }
   return rows;
@@ -122,13 +151,17 @@ export function ratingTiles(r: {
   maxCurrent?: number;
   maxPower?: number;
   maxReverseVoltage?: number;
-}): { key: 'current' | 'power' | 'reverse'; label: string; value: string }[] {
-  const tiles: { key: 'current' | 'power' | 'reverse'; label: string; value: string }[] = [];
+  maxWorkingVoltage?: number;
+  maxReverseWorkingVoltage?: number;
+}): { key: LimitRow['key']; label: string; value: string }[] {
+  const tiles: { key: LimitRow['key']; label: string; value: string }[] = [];
   if (r.maxCurrent)
     tiles.push({ key: 'current', label: 'Max current', value: limit(r.maxCurrent, 'A') });
   if (r.maxPower) tiles.push({ key: 'power', label: 'Max power', value: limit(r.maxPower, 'W') });
-  if (r.maxReverseVoltage)
-    tiles.push({ key: 'reverse', label: 'Max reverse', value: limit(r.maxReverseVoltage, 'V') });
+  if (r.maxWorkingVoltage)
+    tiles.push({ key: 'voltage', label: 'Max voltage', value: limit(r.maxWorkingVoltage, 'V') });
+  const reverse = r.maxReverseVoltage ?? r.maxReverseWorkingVoltage;
+  if (reverse) tiles.push({ key: 'reverse', label: 'Max reverse', value: limit(reverse, 'V') });
   return tiles;
 }
 

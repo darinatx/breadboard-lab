@@ -4,11 +4,12 @@ import { catalog } from '../catalog/index.ts';
 import { createEngine } from '../sim/engine.ts';
 import { createClock } from './clock.ts';
 import { createHandler } from './handler.ts';
-import type { FromWorker } from './protocol.ts';
+import { transferables, type FromWorker } from './protocol.ts';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const engine = createEngine(catalog);
-const post = (m: FromWorker) => scope.postMessage(m);
+// The scope's columns are handed over, not copied (ADR-017).
+const post = (m: FromWorker) => scope.postMessage(m, transferables(m));
 const clock = createClock(engine, post, {
   now: () => performance.now(),
   setInterval: (fn, ms) => setInterval(fn, ms),

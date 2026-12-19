@@ -116,40 +116,57 @@ export function freeSide(
 /** How far a probe reaches from its tip, shaft and grip together, in board units. */
 export const PROBE_LENGTH = 4.2;
 const D = Math.SQRT1_2;
-/** Each probe's usual lean, then the eight compass directions: the order ties are settled in. */
-const LEANS: Record<'red' | 'black', Point[]> = {
-  red: [
-    { x: -0.447, y: -0.894 }, // the familiar lean, up and a little left
-    { x: 0, y: -1 },
-    { x: -D, y: -D },
-    { x: 0.447, y: -0.894 },
-    { x: -1, y: 0 },
-    { x: 1, y: 0 },
-    { x: -D, y: D },
-    { x: D, y: D },
-    { x: 0, y: 1 },
-  ],
-  black: [
-    { x: 0.447, y: -0.894 },
-    { x: 0, y: -1 },
-    { x: D, y: -D },
-    { x: -0.447, y: -0.894 },
-    { x: 1, y: 0 },
-    { x: -1, y: 0 },
-    { x: D, y: D },
-    { x: -D, y: D },
-    { x: 0, y: 1 },
-  ],
+/** The meter's probes (Phase 3). */
+export type MeterProbe = 'red' | 'black';
+/** The oscilloscope's channel probes and shared ground clip (Phase 7a; REQ-INS-021). */
+export type ScopeProbe = 'ch1' | 'ch2' | 'ground';
+/** Any probe a player drags onto the board. */
+export type ProbeId = MeterProbe | ScopeProbe;
+
+export const isMeterProbe = (p: ProbeId): p is MeterProbe => p === 'red' || p === 'black';
+
+/** Up and to the left first, then the eight compass directions: the order ties are settled in. */
+const LEFT: Point[] = [
+  { x: -0.447, y: -0.894 }, // the familiar lean, up and a little left
+  { x: 0, y: -1 },
+  { x: -D, y: -D },
+  { x: 0.447, y: -0.894 },
+  { x: -1, y: 0 },
+  { x: 1, y: 0 },
+  { x: -D, y: D },
+  { x: D, y: D },
+  { x: 0, y: 1 },
+];
+/** The mirror image: up and to the right first. */
+const RIGHT: Point[] = LEFT.map((p) => ({ x: -p.x || 0, y: p.y }));
+/** Straight down first, so the ground clip hangs away from the channel probes. */
+const DOWN: Point[] = [
+  { x: 0, y: 1 },
+  { x: -D, y: D },
+  { x: D, y: D },
+  { x: -1, y: 0 },
+  { x: 1, y: 0 },
+  { x: -0.447, y: -0.894 },
+  { x: 0.447, y: -0.894 },
+  { x: 0, y: -1 },
+];
+/** Each probe's usual lean, then the other directions (red and channel 1 lean left). */
+const LEANS: Record<ProbeId, Point[]> = {
+  red: LEFT,
+  black: RIGHT,
+  ch1: LEFT,
+  ch2: RIGHT,
+  ground: DOWN,
 };
 
 /**
  * Which way a probe in the hole at `at` leans: the direction whose length crosses the fewest
  * part bodies, the probe's usual lean first on a tie (design §5 Probes; REQ-LAY-005).
  */
-export function probeLean(at: Point, bodies: readonly Rect[], color: 'red' | 'black'): Point {
-  let best = LEANS[color][0] as Point;
+export function probeLean(at: Point, bodies: readonly Rect[], probe: ProbeId): Point {
+  let best = LEANS[probe][0] as Point;
   let fewest = Infinity;
-  for (const d of LEANS[color]) {
+  for (const d of LEANS[probe]) {
     const from = { x: at.x + d.x * 0.5, y: at.y + d.y * 0.5 };
     const to = { x: at.x + d.x * PROBE_LENGTH, y: at.y + d.y * PROBE_LENGTH };
     const n = bodies.filter((r) => segmentMeetsRect(from, to, r)).length;

@@ -36,6 +36,8 @@ export function helpSections(input: DetectedInput | null, mac: boolean): HelpSec
         rows: [
           { action: 'Run or stop', gesture: 'Run' },
           { action: 'Measure', gesture: 'Meter, then drag the probes' },
+          { action: 'Watch over time', gesture: 'Meter, then Scope' },
+          { action: 'Scope probes', gesture: 'Watch only: they draw no current' },
         ],
       },
     ];
@@ -77,8 +79,11 @@ export function helpSections(input: DetectedInput | null, mac: boolean): HelpSec
     {
       title: 'Simulate',
       rows: [
-        { action: 'Run or stop', keys: ['Space'] },
+        { action: 'Run or pause', keys: ['Space'] },
+        { action: 'Step while paused', keys: ['.'] },
         { action: 'Meter on or off', keys: ['M'] },
+        { action: 'Watch over time', gesture: 'Scope, then drag its probes' },
+        { action: 'Scope probes', gesture: 'Watch only: they draw no current' },
         { action: 'Press a button', keys: ['P'] },
       ],
     },

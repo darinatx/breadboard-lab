@@ -39,7 +39,7 @@ import {
   type WireColor,
 } from '../circuit/document.ts';
 import { holePoint, nearestHole, nextRotation } from '../circuit/geometry.ts';
-import type { Rect } from '../circuit/layout.ts';
+import { isMeterProbe, type ProbeId, type Rect, type ScopeProbe } from '../circuit/layout.ts';
 import { occupancy } from '../circuit/occupancy.ts';
 import { routeInDocument } from '../circuit/route.ts';
 import {
@@ -99,7 +99,8 @@ export type DragTarget =
   | { kind: 'wire-end'; wireId: string; end: 'from' | 'to' }
   | { kind: 'bend'; wireId: string; index: number }
   | { kind: 'wire-middle'; wireId: string }
-  | { kind: 'probe'; color: 'red' | 'black' }
+  /** A meter or scope probe (REQ-INS-005, REQ-INS-021). */
+  | { kind: 'probe'; probe: ProbeId }
   | { kind: 'new-part'; defId: string }
   | { kind: 'new-wire'; from: HoleKey }
   /** The whole selection set, moved together (REQ-INT-022). */
@@ -132,7 +133,7 @@ export type Ghost =
       valid: boolean;
     }
   | { kind: 'rubber'; from: Point; to: Point; valid: boolean }
-  | { kind: 'probe'; color: 'red' | 'black'; point: Point; hole: HoleKey | null }
+  | { kind: 'probe'; probe: ProbeId; point: Point; hole: HoleKey | null }
   /** Several items drawn moved: a group drag or a paste (REQ-INT-022, 023). */
   | {
       kind: 'items';
@@ -154,7 +155,7 @@ export interface Drag {
   /** The edit to commit on drop, or null if the drop isn't valid. */
   edit: (() => Result<CircuitDocument, EditError>) | null;
   /** Probe drops set a probe instead of editing the document. */
-  probeDrop?: { color: 'red' | 'black'; hole: HoleKey | null };
+  probeDrop?: { probe: ProbeId; hole: HoleKey | null };
   /** After a new part is placed, select it. */
   selectNew?: boolean;
   /** Two-leg parts dragged from the bin: the hole the first leg drops into. */
@@ -210,6 +211,8 @@ export interface EditorOptions {
   domeAt?: (part: PlacedPart) => Point | null;
   /** Each part's body rects, for area selection (REQ-INT-021). */
   bodyRectsByPart?: (doc: CircuitDocument) => ReadonlyMap<string, readonly Rect[]>;
+  /** A scope probe or the ground clip dropped into a hole, or off the board (REQ-INS-021). */
+  scopeProbe?: (probe: ScopeProbe, hole: HoleKey | null) => void;
   /** Pasted parts' switch states, under their new ids (REQ-INT-023). */
   onPaste?: (inputs: Record<string, Record<string, InputValue>>) => void;
 }
@@ -587,10 +590,10 @@ export function createEditor(
         const hole = nearestHole(at);
         return {
           ...d,
-          ghost: { kind: 'probe', color: t.color, point: pointOf(hole) ?? at, hole },
+          ghost: { kind: 'probe', probe: t.probe, point: pointOf(hole) ?? at, hole },
           focus: hole,
           edit: null,
-          probeDrop: { color: t.color, hole },
+          probeDrop: { probe: t.probe, hole },
         };
       }
       case 'new-part': {
@@ -1157,7 +1160,9 @@ export function createEditor(
       batch(() => {
         drag.value = null;
         if (d.probeDrop) {
-          meter.value = { ...meter.value, [d.probeDrop.color]: d.probeDrop.hole };
+          const { probe, hole } = d.probeDrop;
+          if (isMeterProbe(probe)) meter.value = { ...meter.value, [probe]: hole };
+          else options.scopeProbe?.(probe, hole);
           return;
         }
         if (d.target.kind === 'area') {

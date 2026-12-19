@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { byAttr, expand, findAll } from '../../../tests/helpers/visual.ts';
-import { IconButton, Keycap, Panel, Row, Section, Segmented, SettingRow, Tile } from './kit.tsx';
+import {
+  IconButton,
+  Keycap,
+  Panel,
+  Row,
+  Section,
+  Segmented,
+  SettingRow,
+  Tile,
+  segmentedKey,
+} from './kit.tsx';
 
 describe('UI kit', () => {
   it('REQ-UI-003: a setting row is one labelled switch with its hint as the description', () => {
@@ -83,6 +93,37 @@ describe('UI kit', () => {
     expect(radios[1]?.props['aria-label']).toBe('Volts');
     (radios[0]?.props['onClick'] as () => void)();
     expect(onChange).toHaveBeenCalledWith('off');
+  });
+
+  it('REQ-UI-006, REQ-UI-011: a segmented control has one Tab stop; arrows, Home and End move the choice', () => {
+    const opts = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B', disabled: true },
+      { value: 'c', label: 'C' },
+      { value: 'd', label: 'D' },
+    ] as const;
+    expect(segmentedKey(opts, 'a', 'ArrowRight')).toBe('c');
+    expect(segmentedKey(opts, 'c', 'ArrowDown')).toBe('d');
+    expect(segmentedKey(opts, 'd', 'ArrowRight')).toBe('a');
+    expect(segmentedKey(opts, 'a', 'ArrowLeft')).toBe('d');
+    expect(segmentedKey(opts, 'c', 'ArrowUp')).toBe('a');
+    expect(segmentedKey(opts, 'c', 'Home')).toBe('a');
+    expect(segmentedKey(opts, 'a', 'End')).toBe('d');
+    expect(segmentedKey(opts, 'a', 'Enter')).toBeNull();
+    const onChange = vi.fn();
+    const els = expand(<Segmented label="Pick" value="c" onChange={onChange} options={opts} />);
+    expect(byAttr(els, 'role', 'radio').map((r) => r.props['tabIndex'])).toEqual([-1, -1, 0, -1]);
+    const ev = {
+      key: 'ArrowRight',
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      currentTarget: null,
+    };
+    (els[0]?.props['onKeyDown'] as (e: unknown) => void)(ev);
+    expect(onChange).toHaveBeenCalledWith('d');
+    // The board's own arrow keys (pan, knob) don't also act.
+    expect(ev.preventDefault).toHaveBeenCalled();
+    expect(ev.stopPropagation).toHaveBeenCalled();
   });
 
   it('REQ-UI-007: tiles, rows and sections use the shared classes', () => {

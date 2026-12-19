@@ -164,7 +164,38 @@ export interface SegmentedOption<T extends string> {
   disabled?: boolean;
 }
 
-/** 2–5 exclusive choices, equal widths, the chosen one filled. */
+/** The keys a segmented control moves its choice by: one step, wrapping, or to an end. */
+const SEGMENT_STEP: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+/**
+ * The choice a key moves a segmented control to (guidelines §3): arrows step and wrap, Home and
+ * End go to the ends, disabled segments are skipped. Null for any other key.
+ */
+export function segmentedKey<T extends string>(
+  options: readonly SegmentedOption<T>[],
+  value: T,
+  key: string,
+): T | null {
+  const open = options.filter((o) => !o.disabled);
+  if (open.length === 0) return null;
+  if (key === 'Home') return open[0]?.value ?? null;
+  if (key === 'End') return open[open.length - 1]?.value ?? null;
+  const step = SEGMENT_STEP[key];
+  if (step === undefined) return null;
+  const i = open.findIndex((o) => o.value === value);
+  const from = i < 0 ? (step > 0 ? -1 : 0) : i;
+  return open[(from + step + open.length) % open.length]?.value ?? null;
+}
+
+/**
+ * 2–5 exclusive choices, equal widths, the chosen one filled. One Tab stop; arrow keys, Home and
+ * End move the choice, which follows the focus.
+ */
 export function Segmented<T extends string>(props: {
   label: string;
   options: readonly SegmentedOption<T>[];
@@ -172,22 +203,43 @@ export function Segmented<T extends string>(props: {
   onChange: (v: T) => void;
   optionClass?: string | undefined;
 }): JSX.Element {
+  const chosen = props.options.some((o) => o.value === props.value && !o.disabled);
+  const first = props.options.find((o) => !o.disabled)?.value;
   return (
-    <div class="segmented" role="radiogroup" aria-label={props.label}>
-      {props.options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={props.value === o.value}
-          aria-label={o.name ?? o.label}
-          class={`segmented__option${props.optionClass ? ` ${props.optionClass}` : ''}`}
-          disabled={o.disabled}
-          onClick={() => props.onChange(o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div
+      class="segmented"
+      role="radiogroup"
+      aria-label={props.label}
+      onKeyDown={(ev: KeyboardEvent) => {
+        const next = segmentedKey(props.options, props.value, ev.key);
+        if (next === null) return;
+        // Ours alone: the board's arrow keys (pan, a selected knob) don't also act.
+        ev.preventDefault();
+        ev.stopPropagation();
+        props.onChange(next);
+        const host = ev.currentTarget as HTMLElement | null;
+        host?.querySelector<HTMLElement>(`[data-option="${CSS.escape(next)}"]`)?.focus();
+      }}
+    >
+      {props.options.map((o) => {
+        const on = props.value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={o.name ?? o.label}
+            tabIndex={on || (!chosen && o.value === first) ? 0 : -1}
+            data-option={o.value}
+            class={`segmented__option${props.optionClass ? ` ${props.optionClass}` : ''}`}
+            disabled={o.disabled}
+            onClick={() => props.onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -346,5 +398,49 @@ export function TextField(props: {
         </span>
       )}
     </div>
+  );
+}
+
+export interface ValueSelectOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Value select (guidelines §3): a native select drawn like the value menu's button, for a short
+ * list where a second popover would stack on the first. Touch opens the platform's picker.
+ * Named by a visible label (`id` + `<label for>`) or by `label` as its aria-label.
+ */
+export function ValueSelect(props: {
+  options: readonly ValueSelectOption[];
+  value: string;
+  onChange: (v: string) => void;
+  id?: string | undefined;
+  /** Its aria-label, when no visible label names it. */
+  label?: string | undefined;
+  testId?: string | undefined;
+}): JSX.Element {
+  return (
+    <span class="value-select">
+      <select
+        class="value-select__control"
+        value={props.value}
+        {...(props.id ? { id: props.id } : {})}
+        {...(props.label ? { 'aria-label': props.label } : {})}
+        {...(props.testId ? { 'data-testid': props.testId } : {})}
+        onChange={(e: { currentTarget: { value: string } }) =>
+          props.onChange(e.currentTarget.value)
+        }
+      >
+        {props.options.map((o) => (
+          <option key={o.value} value={o.value} selected={o.value === props.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <svg class="value__chevron" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+        <path d="M3 4.5 6 7.5 9 4.5" />
+      </svg>
+    </span>
   );
 }

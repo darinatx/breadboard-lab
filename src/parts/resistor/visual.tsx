@@ -12,6 +12,8 @@ import { Leg, LegEnd, PartRoot } from '../../render/visualKit.tsx';
 import { BAND_HEX, resistorBands } from './bands.ts';
 
 const BODY = 2.6;
+/** The default 470 Ω's bands, for an icon with no chosen value. */
+const DEFAULT_BANDS = resistorBands(470).map((b) => BAND_HEX[b]);
 
 /** Beige to orange-red as heat rises from 0.3 to 1 (REQ-FAIL-007). */
 function heatTint(heat: number): string {
@@ -22,6 +24,26 @@ function heatTint(heat: number): string {
 
 export default defineVisual({
   kind: 'resistor',
+  /** Beige body in the chosen value's bands (REQ-INT-001). */
+  binIcon(look) {
+    const bands = look.swatch && look.swatch.length > 1 ? look.swatch : DEFAULT_BANDS;
+    return (
+      <>
+        <line x1="2" y1="16" x2="30" y2="16" class="pi-leg" />
+        <rect x="8" y="11" width="16" height="10" rx="4" fill="#d8c193" />
+        {bands.map((c, i) => (
+          <rect
+            key={i}
+            x={bands.length > 3 && i === bands.length - 1 ? 21 : 10 + i * 3}
+            y="11"
+            width="2"
+            height="10"
+            fill={c}
+          />
+        ))}
+      </>
+    );
+  },
   bodyRects(pins) {
     const a = pins['1'];
     const b = pins['2'];

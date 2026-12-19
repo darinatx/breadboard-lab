@@ -2,13 +2,13 @@
 
 **This file is the single source of truth for phase order and status.** Read it at the start of every work session. Changes to phase order or scope are made here first and need product-owner approval.
 
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
 ## Status legend
 Not started · Spec in review · Design in review · In progress · In exit review · Complete
 
 ## Current position
-**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); **Phase 5b — Tidy boards: Complete** (approved 2026-12-16; [requirements](phase-5b-layout/requirements.md), [design](phase-5b-layout/design.md), [tasks](phase-5b-layout/tasks.md), [ADR-014](decisions/ADR-014-board-layering-and-wire-routing.md)). **Phase 6 — Sandbox: Complete** (approved 2026-12-16; [requirements](phase-6-sandbox/requirements.md), [design](phase-6-sandbox/design.md), [tasks](phase-6-sandbox/tasks.md), [ADR-015](decisions/ADR-015-save-and-link-formats.md)). **Phase 6b — Inspect a selection: Complete** (approved 2026-12-16) ([requirements](phase-6b-inspect/requirements.md) and [design](phase-6b-inspect/design.md) approved 2026-12-16; [tasks](phase-6b-inspect/tasks.md)).
+**Phase 4b — Interface clean-up: Complete** (approved 2026-12-15). **Phase 5 — Lesson framework + Chapters 1–4: Complete** (approved 2026-12-16; amendment 1: a beginner-first Chapter 1) ([requirements](phase-5-lessons/requirements.md), approved 2026-12-15). [Requirements and audit](phase-4b-ui/requirements.md), [UI guidelines](ui-guidelines.md), [ADR-011](decisions/ADR-011-ui-tokens-and-components.md). Phase 4 is Complete (approved 2026-12-15); **Phase 5b — Tidy boards: Complete** (approved 2026-12-16; [requirements](phase-5b-layout/requirements.md), [design](phase-5b-layout/design.md), [tasks](phase-5b-layout/tasks.md), [ADR-014](decisions/ADR-014-board-layering-and-wire-routing.md)). **Phase 6 — Sandbox: Complete** (approved 2026-12-16; [requirements](phase-6-sandbox/requirements.md), [design](phase-6-sandbox/design.md), [tasks](phase-6-sandbox/tasks.md), [ADR-015](decisions/ADR-015-save-and-link-formats.md)). **Phase 6b — Inspect a selection: Complete** (approved 2026-12-16) ([requirements](phase-6b-inspect/requirements.md) and [design](phase-6b-inspect/design.md) approved 2026-12-16; [tasks](phase-6b-inspect/tasks.md)). **Phase 7a — Transient analysis, passives & sensors: Complete** (approved 2026-12-18) ([requirements](phase-7a-transient/requirements.md) and [design](phase-7a-transient/design.md) approved 2026-12-16; [tasks](phase-7a-transient/tasks.md)). **Phase 7a2 — Chapters 5–8: Not started** ([requirements](phase-7a2-lessons/requirements.md) approved 2026-12-16).
 
 ## Summary
 
@@ -24,8 +24,9 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 | 5b | Tidy boards: overlap and wires | Nothing on the board hides anything else, and wires stay neat. | Complete | REQ-LAY | 5 | [phase-5b-layout](phase-5b-layout/) |
 | 6 | Sandbox | Free building with saves and sharing. | Complete | REQ-SBX, REQ-SAVE, REQ-INT | 3, 4, 5b | [phase-6-sandbox](phase-6-sandbox/) |
 | 6b | Inspect a selection | See and compare every selected part's readings at once. | Complete | REQ-INS | 6 | [phase-6b-inspect](phase-6b-inspect/) |
-| 7a | Transient analysis, passives & sensors + Ch. 5–8 | Time-domain behavior with capacitors, sensors and the oscilloscope. | Not started | REQ-SIM (transient), REQ-CMP, REQ-INS (scope), REQ-FAIL, REQ-LES | 5, 6, 6b | — |
-| 7b | Active components & ICs + Ch. 9–11 | Transistors, 555, logic and output devices. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7a | — |
+| 7a | Transient analysis, passives & sensors | Time-domain behavior with capacitors, sensors and the oscilloscope. | Complete | REQ-SIM (transient), REQ-CMP, REQ-INS (scope), REQ-FAIL, REQ-UI | 5, 6, 6b | [phase-7a-transient](phase-7a-transient/) |
+| 7a2 | Chapters 5–8 | Lessons on dividers, sensors, diodes and capacitors. | Not started | REQ-LES | 7a | [phase-7a2-lessons](phase-7a2-lessons/) |
+| 7b | Active components & ICs + Ch. 9–11 | Transistors, 555, logic and output devices. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7a, 7a2 | — |
 | 7c | Logic ICs + Ch. 12 | Gates, selectors, memory, counting and displays as real chips. | Not started | REQ-CMP, REQ-FAIL, REQ-LES | 7b | — |
 | 8 | Microcontrollers (blocks) + Ch. 13–14 | Program a microcontroller with blocks to drive real circuits. | Not started | REQ-MCU, REQ-LES | 7c | — |
 | 9 | Polish & hardening | Fast, accessible, delightful, audited on desktop and phone. | Not started | REQ-UX, REQ-A11Y, REQ-PERF, REQ-MOB (final pass) | 8 | — |
@@ -151,20 +152,28 @@ Not started · Spec in review · Design in review · In progress · In exit revi
 - **Areas:** REQ-INS · **Depends on:** 6
 - **Open questions for the requirements step:** pinned part cards (watch one part while selecting others); which wires to list; a cap on rows for very large selections.
 
-### Phase 7a — Transient analysis, passives & sensors + Chapters 5–8
+### Phase 7a — Transient analysis, passives & sensors
 - **Goal:** Time-domain behavior with capacitors, sensors and the oscilloscope.
-- **Scope:** Transient integration (trapezoidal with backward-Euler start-up); capacitors (ceramic, electrolytic) and their failure modes; inductor *(Could)*; potentiometer; LDR and thermistor with sliders; Zener diode; bench supply (voltage and current limit) and USB 5 V; oscilloscope; step and sim-speed controls (moved from Phase 3); Chapters 5–8 (voltage dividers, sensors, diodes, capacitors). Chapter 7 gains a lesson building an AND gate from two diodes and a resistor.
+- **Status:** Complete, approved 2026-12-18 ([requirements](phase-7a-transient/requirements.md) and [design](phase-7a-transient/design.md) approved 2026-12-16; [tasks](phase-7a-transient/tasks.md))
+- **Scope:** Transient integration (trapezoidal with backward-Euler start-up); capacitors (ceramic, electrolytic) and their failure modes; potentiometer; LDR and thermistor with sliders; Zener diode; bench supply (voltage and current limit) and USB 5 V; oscilloscope with trigger and readouts (including frequency); Pause, Step and sim-speed controls (moved from Phase 3); pinned part cards (from Phase 6b); slider inputs on part cards. Chapters 5–8 moved to Phase 7a2; the inductor stays in the backlog.
 - **Entry criteria:** Phase 6b Complete.
-- **Exit criteria:** RC time constant within 5% of theory (GAC-2); electrolytic reverse-polarity and overvoltage failures reproduced by tests; Chapters 5–8 pass their multi-solution tests.
-- **Areas:** REQ-SIM, REQ-CMP, REQ-INS, REQ-FAIL, REQ-LES · **Depends on:** 5, 6, 6b
-- **Open questions for the requirements step:** pinned part cards — keep one part's live readings on screen while selecting others (deferred from Phase 6b, open question 1).
+- **Exit criteria:** RC time constant within 5% of theory (GAC-2); electrolytic reverse-polarity and overvoltage failures reproduced by tests; an RC charging curve captured on the scope in E2E on desktop and mobile-touch; each new surface shown at 1280 × 800 and 375 × 812 against the guidelines' checklist.
+- **Areas:** REQ-SIM, REQ-CMP, REQ-INS, REQ-FAIL, REQ-UI · **Depends on:** 5, 6, 6b
+
+### Phase 7a2 — Chapters 5–8
+- **Goal:** Lessons on voltage dividers, sensors, diodes and capacitors, using the Phase 7a parts and instruments.
+- **Status:** Not started ([requirements](phase-7a2-lessons/requirements.md) approved 2026-12-16 with Phase 7a; design starts when 7a is Complete)
+- **Scope:** Objectives over time (`after-event`, `scope-capture`, slider cases in `conditional`); five new mistake detectors; 16 lessons in Chapters 5–8, including the diode AND gate (7.4); E2E play of lessons 5.4 and 8.3.
+- **Entry criteria:** Phase 7a Complete.
+- **Exit criteria:** Chapters 5–8 pass their multi-solution tests (GAC-4), including timed objectives at 1× and 10×; lessons 5.4 and 8.3 play through in E2E on desktop and mobile-touch.
+- **Areas:** REQ-LES · **Depends on:** 7a
 
 ### Phase 7b — Active components & ICs + Chapters 9–11
 - **Goal:** Transistors, timers, logic and output devices.
-- **Scope:** NPN, PNP, N-MOSFET and their failure modes (overcurrent, missing base resistor, missing flyback diode); motor; buzzer (audio); 7-segment display; RGB LED; 555 timer; 74HC00; IC over-voltage failure; Chapters 9–11 (transistors, 555, logic gates). Chapter 9 gains a lesson building a NOT gate from one transistor; Chapter 11 opens by building a NAND gate from basic parts in three steps — from two switches, then from two NPN transistors, then the same logic in the 74HC00.
-- **Entry criteria:** Phase 7a Complete.
+- **Scope:** NPN, PNP, N-MOSFET and their failure modes (overcurrent, missing base resistor, missing flyback diode); motor; buzzer (audio); 7-segment display; RGB LED; 555 timer; 74HC00; IC over-voltage failure; Chapters 9–11 (transistors, 555, logic gates). Chapter 9 gains a lesson building a NOT gate from one transistor; Chapter 11 opens by building a NAND gate from basic parts in three steps — from two switches, then from two NPN transistors, then the same logic in the 74HC00. `frequency` lesson objectives (moved from Phase 7a).
+- **Entry criteria:** Phase 7a2 Complete.
 - **Exit criteria:** 555 astable frequency within 5% of theory (GAC-2); each new failure mode has a reproducing test; Chapters 9–11 pass their multi-solution tests.
-- **Areas:** REQ-CMP, REQ-FAIL, REQ-LES · **Depends on:** 7a
+- **Areas:** REQ-CMP, REQ-FAIL, REQ-LES · **Depends on:** 7a, 7a2
 
 ### Phase 7c — Logic ICs + Chapter 12
 - **Goal:** Players build real digital circuits from logic chips: gates, selectors, memory, counters and displays.
@@ -222,7 +231,7 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 | Servo motor, tone/speaker blocks | Phase 8 candidates | Decide in Phase 8 requirements. |
 | Installable PWA / offline mode | Mobile support | Cheap to add once the app is stable. |
 | Op-amp | Product spec (stretch) | Could fit Phase 7b if time allows. |
-| Inductor | Product spec (optional) | Listed as *Could* in Phase 7a. |
+| Inductor | Product spec (optional) | Was *Could* in Phase 7a; kept in the backlog (Phase 7a requirements, open question 6). No Chapter 5–8 lesson needs it. |
 | Auto-generated schematic view | Sandbox stretch | Needs a layout algorithm. |
 | Wire current animation | Architecture | Wires are ideal (merged nodes), so per-wire current needs extra work. See architecture §8. |
 | Lesson editor UI | Non-goal for now | Lessons are authored as data files. |
@@ -309,3 +318,10 @@ Items intentionally outside the current plan. Moving one into a phase is a roadm
 | 2026-12-16 | Phase 6b → *Exit review*: T1–T6 done (check, 1357 unit, 238 E2E, trace 182/182). REQ-INS-013's LED load is checked within 2% of 74% (the simulated LED shows 75%). No scope change. | Phase 6b tasks done | — |
 | 2026-12-16 | Phase 6b exit demo: REQ-INS-016 gains a part outline on the board for the pointed-at row. No scope change. | Product owner at the exit demo | Product owner, 2026-12-16 |
 | 2026-12-16 | Phase 6b → *Complete*. Demo leftovers (panel overlap on board-wide groups, phone toolbar over the Running pill, failure cards over the inspector sheet, "1 times" wording, empty heat bar on idle parts) go to the backlog. Phase 7a may start. | Exit review and demo | Approved 2026-12-16 |
+| 2026-12-16 | Phase 7a → *Spec in review*: [requirements](phase-7a-transient/requirements.md) drafted (REQ-SIM-019…024, REQ-CMP-013…021, REQ-FAIL-020…023, REQ-INS-019…025, REQ-LES-026…029, REQ-UI-011). Open questions propose splitting the lessons into a Phase 7a2 and moving `frequency` objectives to 7b; neither applied yet. | Phase 7a start | Requirements awaiting approval |
+| 2026-12-16 | Phase 7a requirements approved with open questions 1–9 as proposed. **Split:** Chapters 5–8 move to a new **Phase 7a2** (REQ-LES-026…029, [requirements](phase-7a2-lessons/requirements.md)), between 7a and 7b; 7b now depends on 7a2. `frequency` objectives move from 7a to 7b. The inductor stays in the backlog. 7a's exit criteria gain an E2E scope capture and the screenshot review. Phase 7a → *Design in review*. | Phase 7a requirements approval | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 7a [design](phase-7a-transient/design.md) drafted, with [ADR-016](decisions/ADR-016-stateful-devices-and-stepping.md) and [ADR-017](decisions/ADR-017-oscilloscope-sampling.md) proposed. | Phase 7a design | Design awaiting approval |
+| 2026-12-16 | Phase 7a design approved with open questions 1–5 as proposed; ADR-016 and ADR-017 accepted. Phase 7a → *In progress*. | Phase 7a design approval | Product owner, 2026-12-16 |
+| 2026-12-16 | Phase 7a T11: REQ-SIM-024's 0.8 s bench missed at first (about 2.1 s). The product owner chose to tune the solver now rather than move it to Phase 9 (overriding design open question 4), so Phase 9 doesn't gather performance work. No scope change. | Phase 7a T11 bench | Product owner, 2026-12-16 |
+| 2026-12-18 | Phase 7a → *Exit review*: T1–T16 done (check, 1787 unit, 266 E2E, trace: every Phase 7a Must and Should covered; REQ-CMP-021 declined; REQ-LES-026…029 in 7a2). The RC capture runs in E2E on desktop and mobile-touch. Header cut-offs changed with the product owner on 2026-12-16 and 2026-12-17 (Time menu absorbs; always fit; Shift + Instruments below 700). No scope change. | Phase 7a tasks done | — |
+| 2026-12-18 | Phase 7a → *Complete*. At the exit review the product owner changed: the Time menu (one action row with icons, a Value select for the step size, a Speed slider); bin icons for every part, Fit with off-board parts, a Capacitors bin group; part cards (sheets sit on the selection bar, full names, the supply's current against its set limit, sliders send once a frame); the scope (screen first, a compact probe line, the board slides clear of every instrument card at its own size); pinned cards collapse to rows when the column is short, and the pin line shows the reading its percentage is of. RC capture: within 0.3% of theory at 1–3 τ. Final checks: check, 1863 unit, 300 E2E. | Exit review and demo | Approved 2026-12-18 |

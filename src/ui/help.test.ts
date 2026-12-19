@@ -39,7 +39,6 @@ describe('help panel content', () => {
       expect(row(input, 'Flip')?.keys).toEqual(['F']);
       expect(row(input, 'Delete')?.keys).toEqual(['Del']);
       expect(row(input, 'Wire mode')?.keys).toEqual(['W']);
-      expect(row(input, 'Run or stop')?.keys).toEqual(['Space']);
       expect(row(input, 'Meter on or off')?.keys).toEqual(['M']);
       expect(row(input, 'Press a button')?.keys).toEqual(['P']);
       expect(row(input, 'Fit board')?.keys).toEqual(['0']);
@@ -48,6 +47,28 @@ describe('help panel content', () => {
     expect(row('trackpad', 'Undo', true)?.keys).toEqual(['⌘', 'Z']);
     expect(row('trackpad', 'Undo', false)?.keys).toEqual(['Ctrl', 'Z']);
     expect(row('trackpad', 'Redo', true)?.keys).toEqual(['⌘', '⇧', 'Z']);
+  });
+
+  it('REQ-INS-019: Space runs and pauses, and "." steps while paused', () => {
+    for (const input of ['mouse', 'trackpad', null] as const) {
+      expect(row(input, 'Run or pause')?.keys).toEqual(['Space']);
+      expect(row(input, 'Step while paused')?.keys).toEqual(['.']);
+    }
+  });
+
+  it('REQ-INS-021: Help says where the scope is, on phones in the Instruments sheet', () => {
+    expect(say(row('touch', 'Watch over time'))).toBe('Meter, then Scope');
+    for (const input of ['mouse', 'trackpad', null] as const)
+      expect(say(row(input, 'Watch over time'))).toBe('Scope, then drag its probes');
+  });
+
+  it("REQ-INS-021: Help says the scope's probes only watch, unlike a real probe (ADR-017)", () => {
+    for (const input of ['touch', 'mouse', 'trackpad', null] as const) {
+      const sim = helpSections(input, true).find((s) => s.title === 'Simulate')!;
+      const at = sim.rows.findIndex((r) => r.action === 'Scope probes');
+      expect(sim.rows[at - 1]?.action).toBe('Watch over time');
+      expect(say(sim.rows[at])).toBe('Watch only: they draw no current');
+    }
   });
 
   it('REQ-INT-017: touch devices get the building gestures', () => {

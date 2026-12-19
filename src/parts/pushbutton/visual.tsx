@@ -3,6 +3,15 @@ import { LegEnd, PartRoot } from '../../render/visualKit.tsx';
 
 export default defineVisual({
   kind: 'pushbutton',
+  /** Black square with its red cap. */
+  binIcon() {
+    return (
+      <>
+        <rect x="6" y="6" width="20" height="20" rx="3" fill="#2e2e2e" />
+        <circle cx="16" cy="16" r="6" fill="#c8333b" />
+      </>
+    );
+  },
   bodyRects(pins) {
     const pts = ['1a', '1b', '2a', '2b'].map((k) => pins[k]).filter((x) => x !== undefined);
     if (pts.length < 4) return [];

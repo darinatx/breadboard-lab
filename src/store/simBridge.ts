@@ -6,6 +6,7 @@ import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/si
 import type { Catalog } from '../catalog/index.ts';
 import type { CircuitDocument, InputValue, PartId } from '../circuit/document.ts';
 import type { MeterConfig } from '../sim/instruments/meter.ts';
+import type { ScopeConfig } from '../sim/instruments/scope.ts';
 import type { Damage, FailureEvent, SimSnapshot } from '../sim/snapshot.ts';
 import type { SimHost } from '../worker/host.ts';
 
@@ -31,6 +32,8 @@ export function createSimBridge(opts: {
   /** Changes when a different document is loaded (clears damage). */
   generation?: ReadonlySignal<number>;
   damageEnabled?: boolean;
+  /** The oscilloscope's settings for the worker; null or absent: off (Phase 7a T14). */
+  scope?: ReadonlySignal<ScopeConfig | null>;
 }) {
   const { catalog, host, doc, meter, say } = opts;
   /** Permanent damage by part id, beside the document (ADR-010). */
@@ -40,6 +43,12 @@ export function createSimBridge(opts: {
   const damageEnabled = signal(opts.damageEnabled ?? true);
   let cardKey = 0;
   const running = signal(false);
+  /** Paused: power on, sim time frozen (REQ-INS-019). */
+  const paused = signal(false);
+  /** Sim speed (REQ-INS-020), kept until the app reloads. */
+  const speed = signal(1);
+  /** Step size for Step, s: 0.001, 0.01 or 0.1 (REQ-INS-019). */
+  const stepSize = signal(0.01);
   const inputs = signal<InputState>({});
   /** Latest good snapshot (a not-converged one keeps the previous results visible). */
   const snapshot = signal<SimSnapshot | null>(null);
@@ -106,8 +115,21 @@ export function createSimBridge(opts: {
       host.setPowered(running.value);
     }),
     effect(() => {
+      host.setPaused(paused.value);
+    }),
+    effect(() => {
+      host.setSpeed(speed.value);
+    }),
+    effect(() => {
       host.setDamageEnabled(damageEnabled.value);
     }),
+    ...(opts.scope
+      ? [
+          effect(() => {
+            host.setScope(opts.scope?.value ?? null);
+          }),
+        ]
+      : []),
     effect(() => {
       // A different document: its parts start undamaged.
       const g = opts.generation?.value;
@@ -135,6 +157,11 @@ export function createSimBridge(opts: {
 
   return {
     running,
+    paused,
+    speed,
+    stepSize,
+    /** Chosen speed and the ratio achieved; null when not running (REQ-SIM-023). */
+    pace: computed(() => (running.value ? (snapshot.value?.pace ?? null) : null)),
     inputs,
     snapshot,
     converged,
@@ -160,10 +187,34 @@ export function createSimBridge(opts: {
     },
 
     setRunning(on: boolean) {
-      running.value = on;
+      batch(() => {
+        running.value = on;
+        // Stop ends a pause: the next Run runs (REQ-INS-019, open question 2).
+        if (!on) paused.value = false;
+      });
     },
     toggleRunning() {
-      running.value = !running.value;
+      batch(() => {
+        running.value = !running.value;
+        if (!running.value) paused.value = false;
+      });
+    },
+    /** Freezes sim time; only while running (REQ-INS-019). */
+    pause() {
+      if (running.value) paused.value = true;
+    },
+    resume() {
+      paused.value = false;
+    },
+    /** One Step of `stepSize` while paused (REQ-INS-019). */
+    step() {
+      if (running.value && paused.value) host.step(stepSize.value);
+    },
+    setSpeed(next: number) {
+      speed.value = Math.min(10, Math.max(0.01, next));
+    },
+    setStepSize(next: 0.001 | 0.01 | 0.1) {
+      stepSize.value = next;
     },
     /** Input value as the board should show it (default when never set). */
     inputOf(partId: PartId, key: string): InputValue | undefined {
@@ -191,21 +242,25 @@ export function createSimBridge(opts: {
     },
     /** Stop, and put every switch and button back to its default (REQ-INS-002). */
     reset() {
+      const touched = inputs.peek();
+      // Power off first (the effects send it as this batch ends), then reset the engine: the
+      // other way round, a clock tick between the two moved the reset engine on, e.g. charging
+      // a capacitor for one more chunk after Reset (REQ-SIM-022; found in Phase 7a T16).
       batch(() => {
         running.value = false;
-        host.reset();
-        const touched = inputs.value;
+        paused.value = false;
         inputs.value = {};
-        for (const [partId, values] of Object.entries(touched)) {
-          const p = doc.value.parts[partId];
-          if (!p) continue;
-          const defaults = defaultsFor(p.defId);
-          for (const key of Object.keys(values)) {
-            const v = defaults[key];
-            if (v !== undefined) host.setInput(partId, key, v);
-          }
-        }
       });
+      host.reset();
+      for (const [partId, values] of Object.entries(touched)) {
+        const p = doc.peek().parts[partId];
+        if (!p) continue;
+        const defaults = defaultsFor(p.defId);
+        for (const key of Object.keys(values)) {
+          const v = defaults[key];
+          if (v !== undefined) host.setInput(partId, key, v);
+        }
+      }
     },
     dispose() {
       disposers.forEach((d) => d());

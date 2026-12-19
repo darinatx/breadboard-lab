@@ -27,8 +27,43 @@ export interface PartVisualProps {
   damage?: Damage | null;
 }
 
+/**
+ * Part-specific lines on the inspector card (Phase 7a design §2; ADR-006): the part folder says
+ * what its outputs mean, and the generic inspector draws them. Pure.
+ */
+export interface CardInfo {
+  /** Extra reading tiles, after the live readings (or alone while stopped). */
+  tiles?: readonly { key: string; label: string; value: string }[];
+  /** The state beside the value menu: "CV", "CC", "Off". */
+  state?: { text: string; tone?: 'on' | 'warn' | 'danger' };
+  /** One sentence under the tiles: why the part is off, or what is wrong. */
+  note?: { text: string; tone: 'warn' | 'danger' };
+}
+
+export interface CardContext {
+  variant: VariantDef;
+  inputs: InputMap;
+  /** False while stopped: the reading then holds only what the part keeps (a capacitor's charge). */
+  running: boolean;
+}
+
+/** The chosen variant's looks, for its bin icon (Phase 7a design §2). */
+export interface BinLook {
+  /** The variant's colors: a resistor's bands, an LED's color. */
+  swatch?: readonly string[] | undefined;
+  /** Short text printed on the part: a battery's "6V", a ceramic's "104". */
+  text?: string | undefined;
+}
+
 export interface PartVisual {
   kind: string;
+  /**
+   * The part's bin icon: the content of a 32 × 32 SVG, a likeness of its board body drawn in the
+   * chosen variant (REQ-INT-001; guidelines: Bin row). With no look, the part's usual picture.
+   */
+  binIcon?(look: BinLook): VNode;
+  /** Part-specific card lines from the latest reading, running or stopped. */
+  card?(reading: PartReading, ctx: CardContext): CardInfo | null;
   /** Body and legs, in board units. Mark elements with data-region (body, leg:<pin>, actuator). */
   Body(props: PartVisualProps): VNode;
   /**

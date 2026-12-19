@@ -7,8 +7,8 @@
  *
  * Run: npm run trace
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type Priority = 'Must' | 'Should' | 'Could' | 'Unknown';
@@ -19,14 +19,19 @@ export interface Requirement {
 export interface SourceFile {
   file: string;
   text: string;
+  /** A phase not yet started (no tasks.md beside it): its requirements can't have tests yet. */
+  planned?: boolean;
 }
 export interface ReportRow extends Requirement {
   spec: string;
   tests: string[];
+  planned: boolean;
 }
 export interface Report {
   rows: ReportRow[];
   uncoveredMusts: string[];
+  /** Untested Musts of phases not yet started; listed, but they don't fail the trace. */
+  plannedMusts: string[];
   untaggedTests: { file: string; title: string }[];
   ok: boolean;
 }
@@ -94,12 +99,13 @@ export function buildReport(specs: SourceFile[], tests: SourceFile[]): Report {
     parseRequirements(s.text).map((r) => ({
       ...r,
       spec: s.file,
+      planned: !!s.planned,
       tests: refs.filter((t) => t.ids.has(r.id)).map((t) => t.file),
     })),
   );
-  const uncoveredMusts = rows
-    .filter((r) => r.priority === 'Must' && r.tests.length === 0)
-    .map((r) => r.id);
+  const untestedMust = (r: ReportRow) => r.priority === 'Must' && r.tests.length === 0;
+  const uncoveredMusts = rows.filter((r) => untestedMust(r) && !r.planned).map((r) => r.id);
+  const plannedMusts = rows.filter((r) => untestedMust(r) && r.planned).map((r) => r.id);
   const untaggedTests = tests.flatMap((t) =>
     findTestTitles(t.text)
       .filter((title) => !HAS_REQ_ID.test(title))
@@ -108,6 +114,7 @@ export function buildReport(specs: SourceFile[], tests: SourceFile[]): Report {
   return {
     rows,
     uncoveredMusts,
+    plannedMusts,
     untaggedTests,
     ok: uncoveredMusts.length === 0 && untaggedTests.length === 0,
   };
@@ -132,7 +139,7 @@ function main(): void {
 
   const specs = walk(join(root, 'specs'), (p) => /phase-[^/]+\/requirements\.md$/.test(p))
     .sort()
-    .map(read);
+    .map((p) => ({ ...read(p), planned: !existsSync(join(dirname(p), 'tasks.md')) }));
   const isTest = (p: string) => /\.(test|spec)\.tsx?$/.test(p) && !p.includes('/fixtures/');
   const tests = [...walk(join(root, 'src'), isTest), ...walk(join(root, 'tests'), isTest)]
     .sort()
@@ -142,7 +149,13 @@ function main(): void {
   const width = Math.max(10, ...report.rows.map((r) => r.id.length));
   console.log(`${'REQ ID'.padEnd(width)}  ${'Priority'.padEnd(8)}  Status    Tests`);
   for (const r of report.rows) {
-    const status = r.tests.length ? 'covered' : r.priority === 'Must' ? 'MISSING' : 'untested';
+    const status = r.tests.length
+      ? 'covered'
+      : r.planned
+        ? 'planned'
+        : r.priority === 'Must'
+          ? 'MISSING'
+          : 'untested';
     console.log(
       `${r.id.padEnd(width)}  ${r.priority.padEnd(8)}  ${status.padEnd(8)}  ${r.tests.join(', ')}`,
     );
@@ -150,6 +163,8 @@ function main(): void {
   console.log(`\n${report.rows.length} requirements, ${tests.length} test files.`);
   if (report.uncoveredMusts.length)
     console.log(`Must requirements with no test: ${report.uncoveredMusts.join(', ')}`);
+  if (report.plannedMusts.length)
+    console.log(`Planned (phase not started, no tasks.md yet): ${report.plannedMusts.join(', ')}`);
   for (const t of report.untaggedTests)
     console.log(`Test title without a REQ ID: ${t.file} › "${t.title}"`);
   if (!report.ok) process.exitCode = 1;

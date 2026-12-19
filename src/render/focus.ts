@@ -9,6 +9,7 @@ import {
   probeLean,
   rectsMeet,
   segmentMeetsRect,
+  type ProbeId,
   type Rect,
 } from '../circuit/layout.ts';
 
@@ -51,11 +52,11 @@ export function fadedBy(focus: FocusItem, doc: CircuitDocument, catalog: Catalog
 /** Part bodies a probe being dragged to `at` passes over, so they fade (REQ-LAY-005). */
 export function fadedByProbe(
   at: Point,
-  color: 'red' | 'black',
+  probe: ProbeId,
   doc: CircuitDocument,
   catalog: Catalog,
 ): Set<string> {
-  const d = probeLean(at, [], color);
+  const d = probeLean(at, [], probe);
   const to = { x: at.x + d.x * PROBE_LENGTH, y: at.y + d.y * PROBE_LENGTH };
   const out = new Set<string>();
   for (const [id, rs] of bodyRectsOf(doc, catalog))

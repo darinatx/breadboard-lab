@@ -7,18 +7,26 @@ import { catalog } from './index.ts';
 
 const KINDS = [
   'battery',
+  'bench-supply',
+  'capacitor-ceramic',
+  'capacitor-electrolytic',
   'diode',
   'fuse',
+  'ldr',
   'led',
   'meter',
   'ohmmeter',
+  'potentiometer',
   'pushbutton',
   'resistor',
   'slide-switch',
+  'thermistor',
+  'usb-supply',
+  'zener',
 ];
 
 describe('catalog', () => {
-  it('REQ-CMP-001, REQ-CMP-012: every Phase 2 kind and the fuse are discovered part folders', () => {
+  it('REQ-CMP-001, REQ-CMP-012, REQ-CMP-013…020: every part kind is a discovered part folder', () => {
     expect(
       catalog
         .kinds()

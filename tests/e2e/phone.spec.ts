@@ -18,7 +18,8 @@ for (const size of [
     await page.setViewportSize(size);
     await openApp(page);
     const bar = page.getByRole('navigation', { name: 'Board tools' });
-    for (const name of ['Parts', 'Wire', 'Meter', 'Run', 'Reset', 'Undo', 'Redo']) {
+    // Pause, Step and Reset are rows of the Time menu on phones (Phase 7a design §2.1).
+    for (const name of ['Parts', 'Wire', 'Meter', 'Run', 'Time: 1×', 'Undo', 'Redo']) {
       const b = await bar.getByRole('button', { name, exact: true }).boundingBox();
       expect(b, name).not.toBeNull();
       expect(b?.width ?? 0, name).toBeGreaterThanOrEqual(44);
@@ -63,6 +64,6 @@ test('REQ-MOB-009: sheets open at half, resize by the handle, leave the board pa
   await page.locator('[data-testid="meter-button"]:visible').tap();
   await expect(page.getByTestId('sheet-meter')).toBeVisible();
   await expect(sheet).toHaveCount(0);
-  await page.getByRole('button', { name: 'Close multimeter' }).tap();
+  await page.getByRole('button', { name: 'Close instruments' }).tap();
   await expect(page.getByTestId('sheet-meter')).toHaveCount(0);
 });

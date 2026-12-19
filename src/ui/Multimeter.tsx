@@ -103,7 +103,7 @@ function ProbeDock(props: { store: AppStore; color: 'red' | 'black' }) {
   const placed = store.editor.meter.value[color];
   const drag = useDragToBoard(
     store,
-    () => ({ kind: 'probe', color }),
+    () => ({ kind: 'probe', probe: color }),
     () => {
       if (placed) store.editor.setProbe(color, null);
     },

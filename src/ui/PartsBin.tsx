@@ -1,21 +1,15 @@
 /** Parts bin: one compact row per part, search, value menus, info, tap or drag to place (REQ-INT-001…004). */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PartDef } from '../catalog/define.ts';
 import { useDragToBoard } from '../interact/useDragToBoard.ts';
 import type { AppStore } from '../store/appStore.ts';
+import { binFitLevel, type BinFitLevel } from './binFit.ts';
+import { binGroups, binName } from './binGroups.ts';
 import { PartIcon } from './PartIcon.tsx';
 import { partFacts } from './partFacts.ts';
 import { Row } from './kit/kit.tsx';
 import { searchParts } from './search.ts';
 import { ValueMenu } from './ValueMenu.tsx';
-
-const GROUPS: { title: string; categories: string[] }[] = [
-  { title: 'Power', categories: ['power'] },
-  { title: 'Passive', categories: ['passive'] },
-  { title: 'Protection', categories: ['protection'] },
-  { title: 'Semiconductors', categories: ['semiconductor'] },
-  { title: 'Input', categories: ['io'] },
-];
 
 export function PartsBin(props: { store: AppStore }) {
   const { store } = props;
@@ -52,14 +46,12 @@ export function PartsBin(props: { store: AppStore }) {
         onInput={(e) => setQuery(e.currentTarget.value)}
       />
       {hits.length === 0 && <p class="bin__empty">No parts match</p>}
-      {GROUPS.map((g) => {
-        const inGroup = hits.filter((h) => g.categories.includes(h.def.category));
-        if (inGroup.length === 0) return null;
+      {binGroups(hits).map((g) => {
         return (
           <section key={g.title} class="bin__group" aria-label={g.title}>
             <h3 class="bin__group-title">{g.title}</h3>
             <ul class="bin__list">
-              {inGroup.map((h) => (
+              {g.hits.map((h) => (
                 <BinEntry
                   key={h.def.kind}
                   store={store}
@@ -109,12 +101,14 @@ function BinEntry(props: {
   }, [info]);
   const variant = def.variants.find((v) => v.defId === defId) ?? def.variants[0];
   const left = store.editor.allowance() ? store.editor.left(defId) : null;
+  const fit = useBinFit(entry, [defId, left, binName(def)]);
   return (
     <li
       ref={entry}
       class="bin__entry"
       data-kind={def.kind}
       data-def-id={defId}
+      data-fit={fit}
       onPointerEnter={(e) => {
         if (e.pointerType === 'mouse') hoverTimer.current = setTimeout(() => setInfo(true), 500);
       }}
@@ -131,7 +125,7 @@ function BinEntry(props: {
         {...drag}
       >
         <PartIcon kind={def.kind} swatch={variant?.swatch} text={variant?.icon} />
-        <span class="bin__name">{def.name}</span>
+        <span class="bin__name">{binName(def)}</span>
       </button>
       <ValueMenu def={def} defId={defId} onChoose={props.onChoose} swatch={false} />
       {left !== null && (
@@ -153,4 +147,56 @@ function BinEntry(props: {
       )}
     </li>
   );
+}
+
+/** How far the row's last item runs past its content box (px), popover aside. */
+function overflow(row: HTMLElement): number {
+  const r = row.getBoundingClientRect();
+  const edge =
+    r.left + row.clientLeft + row.clientWidth - parseFloat(getComputedStyle(row).paddingRight);
+  let right = -Infinity;
+  for (const c of row.children)
+    if (!c.classList.contains('bin__popover'))
+      right = Math.max(right, c.getBoundingClientRect().right);
+  return right - edge;
+}
+
+/**
+ * The row's fit level (guidelines: Bin row), measured before paint from full size each time:
+ * on mount, when `deps` change (value, count, name), when the row's size changes and once
+ * fonts are ready. A row with no width (hidden panel) keeps its level.
+ */
+function useBinFit(row: { current: HTMLElement | null }, deps: unknown[]): BinFitLevel {
+  const [level, setLevel] = useState<BinFitLevel>(0);
+  const measure = useRef(() => {});
+  measure.current = () => {
+    const el = row.current;
+    if (!el || el.clientWidth === 0) return;
+    const next = binFitLevel((l) => {
+      el.dataset['fit'] = String(l);
+      return overflow(el);
+    });
+    el.dataset['fit'] = String(next);
+    setLevel(next);
+  };
+  useLayoutEffect(() => measure.current(), deps);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    let width = -1;
+    const ro = new ResizeObserver(() => {
+      // Only a change of width can change the fit; the row's own height follows its level.
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      measure.current();
+    });
+    ro.observe(el);
+    let live = true;
+    void document.fonts?.ready.then(() => live && measure.current());
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
+  }, []);
+  return level;
 }

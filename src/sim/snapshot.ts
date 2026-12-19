@@ -1,6 +1,7 @@
 /** Engine output types (Phase 2 design §8). Pure. */
 import type { PartId, WireId } from '../circuit/document.ts';
 import type { MeterReading } from './instruments/meter.ts';
+import type { ScopeFrame } from './instruments/scope.ts';
 
 export type SimStatus = 'ok' | 'not-converged' | 'no-circuit';
 
@@ -40,9 +41,11 @@ export interface PartReading {
 
 /** Permanent damage to a part (ADR-010); kept beside the document, keyed by part id. */
 export interface Damage {
-  kind: 'burned-out' | 'overheated' | 'blown';
+  kind: 'burned-out' | 'overheated' | 'blown' | 'vented';
   /** Sim time of the failure, seconds. */
   at: number;
+  /** What failed, for parts with a 'model' failure effect (pot: 'A' or 'B'; ADR-016). */
+  detail?: string;
 }
 
 /** A part reaching heat 1, with the evidence the "What happened?" card needs (design §6). */
@@ -50,11 +53,11 @@ export interface FailureEvent {
   /** '__meter' for the meter's fuse. */
   partId: PartId;
   kind: Damage['kind'];
-  cause: 'overcurrent' | 'reverse-breakdown' | 'overpower';
+  cause: 'overcurrent' | 'reverse-breakdown' | 'overpower' | 'overvoltage' | 'reverse-polarity';
   at: number;
   /** Damage was off: the part would have failed but keeps working. */
   wouldHave: boolean;
-  quantity: 'current' | 'power';
+  quantity: 'current' | 'power' | 'voltage';
   /** Peak |current| (A) or power (W) during this overload, and its rating. */
   peak: number;
   rating: number;
@@ -79,6 +82,12 @@ export interface SimSnapshot {
   probeNodes?: { red: number; black: number };
   /** Sim time, seconds (REQ-SIM-018). */
   simTime?: number;
+  /** Fixed step in use on the stepped path, seconds; 0 on the DC path (REQ-SIM-020). */
+  step?: number;
+  /** The oscilloscope's screen, when it is on (REQ-INS-021…023; ADR-017). */
+  scope?: ScopeFrame;
+  /** Filled by the worker clock: chosen speed and the ratio achieved (REQ-SIM-023). */
+  pace?: { speed: number; ratio: number; busy: boolean };
   /** Failures since the previous snapshot. */
   events?: FailureEvent[];
 }

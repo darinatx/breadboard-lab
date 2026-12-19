@@ -2,6 +2,7 @@
 import type { AppStore } from '../store/appStore.ts';
 import { actuate, hasInputs, isLatched, latch } from './actuate.ts';
 import { DOUBLE_TAP_MS } from './gestures.ts';
+import { turnSelectedKnob } from './knob.ts';
 
 export interface KeyLike {
   key: string;
@@ -93,6 +94,8 @@ export function handleEditKey(k: KeyLike, store: AppStore): boolean {
     return false;
   }
   if (k.altKey) return false;
+  // A selected pot's knob (REQ-CMP-015); with nothing to turn, the arrows pan the board.
+  if (key.startsWith('Arrow')) return turnSelectedKnob(store, key);
   switch (key) {
     case 'r':
       e.rotateSelected();
@@ -123,9 +126,19 @@ export function handleEditKey(k: KeyLike, store: AppStore): boolean {
       if (e.tool.value.kind === 'pasting') return e.placePaste();
       // Placing a two-leg part: the usual layout from the first leg (REQ-INT-004).
       return e.placeDefault();
-    case ' ':
+    case ' ': {
+      // Run, then Pause and Resume; Stop stays on its button (REQ-INS-019).
       if (!k.boardFocused) return false;
-      store.sim.toggleRunning();
+      const sim = store.sim;
+      if (!sim.running.value) sim.setRunning(true);
+      else if (sim.paused.value) sim.resume();
+      else sim.pause();
+      return true;
+    }
+    case '.':
+      // Step, while paused (REQ-INS-019).
+      if (!store.sim.running.value || !store.sim.paused.value) return false;
+      store.sim.step();
       return true;
   }
   return false;

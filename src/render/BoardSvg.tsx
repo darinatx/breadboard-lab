@@ -60,7 +60,7 @@ export function BoardSvg(props: { store: AppStore }) {
   const focus: Focus = {
     item,
     faded: probeGhost
-      ? fadedByProbe(probeGhost.point, probeGhost.color, doc, store.catalog)
+      ? fadedByProbe(probeGhost.point, probeGhost.probe, doc, store.catalog)
       : fadedBy(item, doc, store.catalog),
   };
   const layers: Record<LayerName, preact.JSX.Element | null> = {

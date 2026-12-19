@@ -13,6 +13,7 @@
 | 2026-12-15 | Lessons (§4.6): roles declared per lesson, `meter-reading` and `connection` objectives, conditional cases over inputs, `frequency` reserved for Phase 7a; role binding resolved (§8 Q5); `lessons/` is pure and evaluated on the main thread from snapshots (ADR-012); snapshots carry `pinNodes`. | Phase 5 design (approved) |
 | 2026-12-14 | Circuit document gains wire `color` and `bendPoints`, part `rotation`, required `label` and optional battery `body` (§4.3); parts declare footprints and label prefixes; edits go through pure commands in `circuit/commands.ts`; the multimeter is simulated in the worker as hidden instrument parts with power on/off and protocol v2 (ADR-009); snapshots carry a `meter` reading (§4.5). | Phase 3 design (approved) |
 | 2026-12-14 | Visual registry moved from `catalog/` to `render/` so `catalog/` stays pure and lint-enforceable. | Found while writing the Phase 0 boundary lint rules |
+| 2026-12-19 | §9 Traceability: Musts of a phase not yet started (no `tasks.md`) are listed as planned, not failures. | CI failed on Phase 7a2's approved, unstarted requirements |
 
 Related decisions: [ADR-001 Rendering](decisions/ADR-001-rendering-svg.md) · [ADR-002 Simulation in a Web Worker](decisions/ADR-002-simulation-web-worker.md) · [ADR-003 Numerical methods](decisions/ADR-003-numerical-methods.md) · [ADR-004 State & undo](decisions/ADR-004-state-store-and-undo.md) · [ADR-005 UI framework](decisions/ADR-005-ui-framework.md) · [ADR-006 Part folders](decisions/ADR-006-part-folders.md) · [ADR-007 Microcontroller runtime](decisions/ADR-007-microcontroller-runtime.md) · [ADR-008 Mobile & touch](decisions/ADR-008-mobile-and-touch.md)
 
@@ -459,7 +460,7 @@ See [ADR-001](decisions/ADR-001-rendering-svg.md) and [ADR-005](decisions/ADR-00
 | MCU | Vitest | block → IR compiler, VM timing and budget, GPIO electrical behavior (Phase 8) |
 | E2E | Playwright | every user flow in two projects: **desktop** (Chromium) and **mobile-touch** (390 × 844, touch, mobile UA) — GAC-6. WebKit/iOS Safari and Firefox added in Phase 9 |
 
-**Traceability:** every test title starts with or contains its REQ IDs, e.g. `it('REQ-BB-003: holes in one strip share a board net', …)`. A script (`npm run trace`) scans test files for REQ IDs, compares them with the requirement IDs in each phase's `requirements.md`, and reports Musts without tests. The traceability table at the bottom of each `requirements.md` is updated from that report at each gate.
+**Traceability:** every test title starts with or contains its REQ IDs, e.g. `it('REQ-BB-003: holes in one strip share a board net', …)`. A script (`npm run trace`) scans test files for REQ IDs, compares them with the requirement IDs in each phase's `requirements.md`, and reports Musts without tests (a phase whose folder has no `tasks.md` yet lists its untested Musts as planned, without failing). The traceability table at the bottom of each `requirements.md` is updated from that report at each gate.
 
 **Scripts (Phase 0 scaffold):**
 - `npm run dev` — Vite dev server

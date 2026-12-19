@@ -72,7 +72,11 @@ describe('part conformance (every registered part)', () => {
     const inputSets: InputMap[] = [
       {},
       ...(e.def.inputs ?? []).flatMap((i): InputMap[] =>
-        i.type === 'boolean' ? [{ [i.key]: true }] : i.values.map((v) => ({ [i.key]: v })),
+        i.type === 'boolean'
+          ? [{ [i.key]: true }]
+          : i.type === 'enum'
+            ? i.values.map((v) => ({ [i.key]: v }))
+            : [i.min, (i.min + i.max) / 2, i.max].map((v) => ({ [i.key]: v })),
       ),
     ];
     for (const inputs of inputSets) {
@@ -120,11 +124,14 @@ describe('part conformance (every registered part)', () => {
     'REQ-FAIL-001: %s has a continuous rating, and valid thermal and failure data',
     (_id, e) => {
       const r = ratingsOf(e.def, e.variant);
-      expect((r.maxCurrent ?? 0) > 0 || (r.maxPower ?? 0) > 0).toBe(true);
+      // Capacitors are rated by voltage alone (REQ-FAIL-020).
+      expect(
+        (r.maxCurrent ?? 0) > 0 || (r.maxPower ?? 0) > 0 || (r.maxWorkingVoltage ?? 0) > 0,
+      ).toBe(true);
       for (const v of Object.values(r)) expect(v).toBeGreaterThan(0);
       if (e.def.thermal) expect(e.def.thermal.tau).toBeGreaterThan(0);
       const effect = e.def.failure?.effect;
-      if (effect && effect !== 'open')
+      if (effect && effect !== 'open' && effect !== 'model')
         for (const [k, f] of Object.entries(effect.scale)) {
           expect(typeof e.variant.params[k], `${k} is a numeric param`).toBe('number');
           expect(f).toBeGreaterThan(0);
